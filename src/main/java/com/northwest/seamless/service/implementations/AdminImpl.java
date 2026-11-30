@@ -172,17 +172,20 @@ public class AdminImpl implements AdminService {
                 List<PerformanceReview> reviews = new ArrayList<>();
 
                 for (EmployeeEntity employee : employees) {
+                        if ("E-001".equals(employee.getStaffId())) {
+                                continue;
+                        }
 
                         PerformanceReview review = PerformanceReview.builder()
                                         .staffId(employee.getStaffId())
-                                        .reviewerId(getId(employee.getDepartment(), "line"))
-                                        .counterSignersId(getId(employee.getDepartment(), "hod"))
+                                        .reviewerId(getId(employee.getDepartment(), "line", employee.getStaffId()))
+                                        .counterSignersId(getId(employee.getDepartment(), "hod", employee.getStaffId()))
                                         .startDate(request.getStartDate())
                                         .endDate(request.getEndDate())
                                         .appraisalYear(request.getAppraisalYear())
                                         .status(ReviewStatus.CREATED)
                                         .appraisalCycle(cycle)
-                                        .name(employee.getLastName() + " " + employee.getLastName())
+                                        .name(employee.getFirstName() + " " + employee.getLastName())
                                         .build();
 
                         reviews.add(review);
@@ -197,7 +200,12 @@ public class AdminImpl implements AdminService {
                                                 + reviews.size() + " performance reviews generated.");
         }
 
-        private String getId(String department, String identifier) {
+        private String getId(String department, String identifier, String staffId) {
+
+                if (departmentRepository.existsByHodStaffId(staffId)) {
+                        return "E-001";
+                }
+
                 Departments dept = departmentRepository.findByDepartment(department)
                                 .orElseThrow(() -> new ApplicationException(
                                                 "Department not found: " + department));
@@ -247,10 +255,6 @@ public class AdminImpl implements AdminService {
                         return ApiResponse.error("Appraisal year not found");
                 }
 
-                if (!appraisalCycle.isActive()) {
-                        return ApiResponse.error("Appraisal ended. Cannot modify");
-                }
-
                 for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
                         pr.setEndDate(endDate);
                 }
@@ -262,15 +266,15 @@ public class AdminImpl implements AdminService {
                 return ApiResponse.success("Date extended");
         }
 
-        // public ApiResponse<String> duplicateObjectiveForEmployee(int performanceId, String year) {
+        // public ApiResponse<String> duplicateObjectiveForEmployee(int performanceId,
+        // String year) {
 
-        //         PerformanceReview pReview = performanceReviewRepository.findById(performanceId).orElse(null);
+        // PerformanceReview pReview =
+        // performanceReviewRepository.findById(performanceId).orElse(null);
 
-        //         if(pReview == null){
-        //                 return ApiResponse.error("Performance review not found for this user");
-        //         }
-
-
+        // if(pReview == null){
+        // return ApiResponse.error("Performance review not found for this user");
+        // }
 
         // }
 

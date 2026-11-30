@@ -1,5 +1,6 @@
 package com.northwest.seamless.service.implementations;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -78,6 +79,10 @@ public class SupervisorsImpl implements SupervisorService {
 
         PerformanceReview pr = performanceReview.get();
 
+        if(pr.getEndDate().isBefore(LocalDate.now())){
+            return ApiResponse.error("Appraisal period ended. Cannot perform this function");
+        }
+
         if (pr.getStatus() != ReviewStatus.SUBMITTED) {
             return ApiResponse.error("You cannot approve the objective at the moment");
         }
@@ -99,6 +104,10 @@ public class SupervisorsImpl implements SupervisorService {
         }
 
         PerformanceReview pr = performanceReview.get();
+
+        if(pr.getEndDate().isBefore(LocalDate.now())){
+            return ApiResponse.error("Appraisal period ended. Cannot perform this function");
+        }
 
         if (pr.getStatus() != ReviewStatus.SUBMITTED) {
             return ApiResponse.error("You cannot reject the objective at the moment");
@@ -130,8 +139,13 @@ public class SupervisorsImpl implements SupervisorService {
             return ApiResponse.error("Performance Review not found");
         }
 
-        if (performanceReview.getStatus() != ReviewStatus.SELF_APPRAISED) {
-            return ApiResponse.error("Not up for review yet");
+        if(performanceReview.getEndDate().isBefore(LocalDate.now())){
+            return ApiResponse.error("Appraisal period ended. Cannot perform this function");
+        }
+
+
+        if (performanceReview.getStatus() != ReviewStatus.SELF_APPRAISED && performanceReview.getStatus() != ReviewStatus.REVIEWED) {
+            return ApiResponse.error("Cannot perform this function at the moment");
         }
 
         if (request.getReviewerAppraisalRequest() == null || request.getReviewerAppraisalRequest().isEmpty()) {
@@ -230,6 +244,8 @@ public class SupervisorsImpl implements SupervisorService {
 
     }
 
+
+
     public ApiResponse<String> counterSign(CounterSignRequest request) {
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -241,13 +257,17 @@ public class SupervisorsImpl implements SupervisorService {
         }
 
         PerformanceReview performanceReview = performanceReviewRepository
-                .findByIdAndReviewerId(request.getPerformanceReviewId(), employeeEntity.getStaffId()).orElse(null);
+                .findByIdAndCounterSignersId(request.getPerformanceReviewId(), employeeEntity.getStaffId()).orElse(null);
 
         if (performanceReview == null) {
             return ApiResponse.error("Performance Review not found");
         }
 
-        if (performanceReview.getStatus() != ReviewStatus.REVIEWED) {
+        if(performanceReview.getEndDate().isBefore(LocalDate.now())){
+            return ApiResponse.error("Appraisal period ended. Cannot perform this function");
+        }
+
+        if (performanceReview.getStatus() != ReviewStatus.REVIEWED && performanceReview.getStatus() != ReviewStatus.COMPLETED) {
             return ApiResponse.error("Not ready to counter-sign yet");
         }
 

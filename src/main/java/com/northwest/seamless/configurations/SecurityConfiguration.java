@@ -51,12 +51,13 @@ public class SecurityConfiguration {
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
-                                "/api/v1/auth/login"
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/logout"
                                 )
                         .permitAll()
                         .anyRequest()
-                        .permitAll()
-                        // .authenticated()
+                        // .permitAll()
+                         .authenticated()
                     );
 
         return http.build();

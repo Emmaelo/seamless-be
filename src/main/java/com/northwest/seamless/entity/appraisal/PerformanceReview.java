@@ -1,6 +1,6 @@
 package com.northwest.seamless.entity.appraisal;
 
-import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -71,9 +71,6 @@ public class PerformanceReview {
     private String appraisalYear;
 
     
-
-    
-
     private LocalDate startDate;
 
     private LocalDate endDate;

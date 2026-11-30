@@ -4,6 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.support.SpringBootServletInitializer;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -28,6 +30,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
         description = "Provide JWT token. Example: `eyJhbGci...`"
 )
 @SpringBootApplication
+@EnableScheduling 
 public class SeamlessApplication extends SpringBootServletInitializer {
 
 	public static void main(String[] args) {

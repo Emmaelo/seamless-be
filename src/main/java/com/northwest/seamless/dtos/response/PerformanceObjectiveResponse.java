@@ -2,7 +2,6 @@ package com.northwest.seamless.dtos.response;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 import com.northwest.seamless.enumeration.ReviewStatus;
@@ -34,7 +33,8 @@ public class PerformanceObjectiveResponse {
     private String name;
     private int id;
 
-    @Builder.Default
-    private List<ObjectiveResponse> objectives = new ArrayList<>();
+   
+    private List<ObjectiveResponse> objectives ;
+    private List<BehaviouralResponse>  assessments ;
 
 }

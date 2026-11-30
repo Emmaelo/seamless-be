@@ -1,5 +1,6 @@
 package com.northwest.seamless.service.implementations;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,6 +45,10 @@ public class EmployeeImpl implements EmployeeService {
         PerformanceReview review = performanceReviewRepository
                 .findById(performanceReviewId)
                 .orElseThrow(() -> new ApplicationException("performance review not found"));
+
+        if (review.getEndDate().isBefore(LocalDate.now())) {
+            return ApiResponse.error("Appraisal period ended. Cannot perform this function");
+        }
 
         for (ObjectiveRequest request : requests) {
 
@@ -96,6 +101,9 @@ public class EmployeeImpl implements EmployeeService {
 
         if (pReview == null) {
             return ApiResponse.error("Performance review not found");
+        }
+        if (pReview.getEndDate().isBefore(LocalDate.now())) {
+            return ApiResponse.error("Appraisal period ended. Cannot perform this function");
         }
 
         if (pReview.getStatus() != ReviewStatus.APPROVED) {

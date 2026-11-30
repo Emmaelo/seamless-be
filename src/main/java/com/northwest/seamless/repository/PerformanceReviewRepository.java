@@ -12,6 +12,7 @@ import com.northwest.seamless.entity.appraisal.PerformanceReview;
 public interface PerformanceReviewRepository extends JpaRepository<PerformanceReview, Integer> {
     Optional<PerformanceReview> findById(int id);
     Optional<PerformanceReview> findByIdAndReviewerId(int id, String reviewerId);
+    Optional<PerformanceReview> findByIdAndCounterSignersId(int id, String counterSignersId);
     List<PerformanceReview> findByReviewerIdAndAppraisalYear(String reviewerId, String appraisalYear);
     List<PerformanceReview> findByCounterSignersIdAndAppraisalYear(String countersignersId, String appraisalYear);
     Optional<PerformanceReview> findByAppraisalYearAndStaffId(String appraisalYear, String staffId);

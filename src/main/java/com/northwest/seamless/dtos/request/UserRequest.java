@@ -6,9 +6,11 @@ import java.util.List;
 import com.northwest.seamless.enumeration.AccessRoles;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 
 @Data
+@NoArgsConstructor
 @AllArgsConstructor
 public class UserRequest {
     private String staffId;
@@ -59,5 +61,6 @@ public class UserRequest {
     private BigDecimal grossSalary;
     private List<EducationRequest> educationRecords;
     private List<AccessRoles> accessRoles;
+    private List<DocumentRequest> documentRequests;
 
 }

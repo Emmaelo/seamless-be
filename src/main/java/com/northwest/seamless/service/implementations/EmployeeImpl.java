@@ -50,6 +50,10 @@ public class EmployeeImpl implements EmployeeService {
             return ApiResponse.error("Appraisal period ended. Cannot perform this function");
         }
 
+        if(!review.getObjectives().isEmpty()){
+            review.removeAllObjectives();
+        }
+
         for (ObjectiveRequest request : requests) {
 
             Objectives objective = Objectives.builder()

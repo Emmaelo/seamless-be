@@ -1,11 +1,13 @@
 package com.northwest.seamless.entity.hris;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,6 +33,10 @@ public class StaffEducation {
     private String yearOfGraduation;
     private String yearOfAdmission;
     private String gradeObtained;
+
+    @Lob
+   @Column(name = "certificate_file", columnDefinition = "LONGBLOB")
+    private byte[] certificateFile;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "kyc_entity_staff_id", nullable = false)

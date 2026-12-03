@@ -1,7 +1,9 @@
 package com.northwest.seamless.entity.hris;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import com.northwest.seamless.enumeration.AccessRoles;
 import jakarta.persistence.CascadeType;
@@ -16,6 +18,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -109,10 +112,19 @@ public class EmployeeEntity {
     @JoinColumn(name = "salary_entity_staff_id")
     private SalaryEntity salaryEntity;
 
+    @OneToMany(mappedBy = "employeeEntity", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List <Documents> documents = new ArrayList<>();
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "staff_id"))
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private Set<AccessRoles> roles = new HashSet<>();
+
+    public void addDocuments(Documents document){
+        documents.add(document);
+        document.setEmployeeEntity(this);
+    }
 
 }

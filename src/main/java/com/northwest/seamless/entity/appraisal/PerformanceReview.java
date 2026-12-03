@@ -1,6 +1,5 @@
 package com.northwest.seamless.entity.appraisal;
 
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -62,15 +61,14 @@ public class PerformanceReview {
 
     private LocalDateTime reviewedAt;
 
-    @Enumerated(EnumType.STRING) 
+    @Enumerated(EnumType.STRING)
     private Suggestion reviewerSuggestion;
 
-    @Enumerated (EnumType.STRING)
+    @Enumerated(EnumType.STRING)
     private Suggestion counterSignerSuggestion;
 
     private String appraisalYear;
 
-    
     private LocalDate startDate;
 
     private LocalDate endDate;
@@ -81,20 +79,14 @@ public class PerformanceReview {
 
     private String counterSignerName;
 
- 
-private int employeeObjectiveScore;
-private int employeeBehaviouralScore;
-private int employeeFinalScore;
+    private int employeeObjectiveScore;
+    private int employeeBehaviouralScore;
+    private int employeeFinalScore;
 
+    private int supervisorObjectiveScore;
 
-
-
-private int supervisorObjectiveScore;
-
-private int supervisorBehaviouralScore;
-private int supervisorFinalScore;
-
-
+    private int supervisorBehaviouralScore;
+    private int supervisorFinalScore;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "appraisal_cycle_id", nullable = false)
@@ -103,7 +95,6 @@ private int supervisorFinalScore;
     @OneToMany(mappedBy = "performanceReview", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Objectives> objectives = new ArrayList<>();
-
 
     @OneToMany(mappedBy = "performanceReview", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
@@ -114,9 +105,13 @@ private int supervisorFinalScore;
         objective.setPerformanceReview(this);
     }
 
-    public void addBehaviourAssessment(BehaviouralAssessment assessment){
+    public void addBehaviourAssessment(BehaviouralAssessment assessment) {
         assessments.add(assessment);
         assessment.setPerformanceReview(this);
+    }
+
+    public void removeAllObjectives() {
+        objectives.clear();
     }
 
 }

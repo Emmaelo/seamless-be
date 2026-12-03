@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.northwest.seamless.dtos.request.ChangeSupervisorRequest;
+import com.northwest.seamless.dtos.request.DuplicateRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.AppraisalCycleResponse;
 import com.northwest.seamless.dtos.response.PerformanceManagementDashboardResponse;
@@ -74,6 +75,11 @@ public class PerformanceController {
     @PostMapping("/approve/{performanceId}") 
     public ResponseEntity<ApiResponse<String>> approveObjectiveForSupervisor(@PathVariable int performanceId){
         return ResponseEntity.ok().body(performanceService.approveObjectiveForSupervisor(performanceId));
+    }
+
+    @PostMapping ("/duplicate")
+    public ResponseEntity<ApiResponse<String>> duplicateObjective( @RequestBody DuplicateRequest request){
+        return ResponseEntity.ok().body(performanceService.duplicateObjective(request));
     }
 
 }

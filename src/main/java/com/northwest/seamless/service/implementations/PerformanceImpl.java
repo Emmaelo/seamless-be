@@ -4,16 +4,20 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.northwest.seamless.dtos.request.ChangeSupervisorRequest;
+import com.northwest.seamless.dtos.request.DuplicateRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.AppraisalCycleResponse;
 import com.northwest.seamless.dtos.response.PerformanceManagementDashboardResponse;
 import com.northwest.seamless.dtos.response.PerformanceObjectiveResponse;
 import com.northwest.seamless.entity.appraisal.AppraisalCycle;
+import com.northwest.seamless.entity.appraisal.Objectives;
 import com.northwest.seamless.entity.appraisal.PerformanceReview;
 import com.northwest.seamless.entity.hris.EmployeeEntity;
 import com.northwest.seamless.enumeration.AccessRoles;
@@ -237,30 +241,30 @@ public class PerformanceImpl implements PerformanceService {
 
     }
 
+    public ApiResponse<String> changeSupervisor(ChangeSupervisorRequest request) {
 
-    public ApiResponse<String> changeSupervisor(ChangeSupervisorRequest request){
-        
         EmployeeEntity supOrSign = employeeEntityRepository.findByStaffId(request.getSupervisorId()).orElse(null);
 
-        if(supOrSign == null){
+        if (supOrSign == null) {
             return ApiResponse.error("Employee not found");
         }
 
-        PerformanceReview performanceReview = performanceReviewRepository.findById(request.getPerformanceId()).orElse(null);
+        PerformanceReview performanceReview = performanceReviewRepository.findById(request.getPerformanceId())
+                .orElse(null);
 
-        if (performanceReview == null){
+        if (performanceReview == null) {
             return ApiResponse.error("Performance review not found");
         }
 
-        if(request.getAction().equalsIgnoreCase("supervisor")){
+        if (request.getAction().equalsIgnoreCase("supervisor")) {
             performanceReview.setReviewerId(request.getSupervisorId());
-            performanceReview.setReviewerName(supOrSign.getFirstName() + " "+ supOrSign.getLastName());
-        }else{
+            performanceReview.setReviewerName(supOrSign.getFirstName() + " " + supOrSign.getLastName());
+        } else {
             performanceReview.setCounterSignersId(request.getSupervisorId());
-            performanceReview.setCounterSignerName(supOrSign.getFirstName() + " "+ supOrSign.getLastName());
+            performanceReview.setCounterSignerName(supOrSign.getFirstName() + " " + supOrSign.getLastName());
         }
 
-        if(!supOrSign.getRoles().contains(AccessRoles.SUPERVISOR)){
+        if (!supOrSign.getRoles().contains(AccessRoles.SUPERVISOR)) {
             supOrSign.getRoles().add(AccessRoles.SUPERVISOR);
         }
 
@@ -271,16 +275,15 @@ public class PerformanceImpl implements PerformanceService {
         return ApiResponse.success("Change updated successfully");
     }
 
+    public ApiResponse<String> approveObjectiveForSupervisor(int performanceId) {
 
-    public ApiResponse<String> approveObjectiveForSupervisor(int performanceId){
-        
         PerformanceReview performanceReview = performanceReviewRepository.findById(performanceId).orElse(null);
 
-        if (performanceReview == null){
+        if (performanceReview == null) {
             return ApiResponse.error("Performance review not found");
         }
 
-        if(performanceReview.getStatus() != ReviewStatus.SUBMITTED){
+        if (performanceReview.getStatus() != ReviewStatus.SUBMITTED) {
             return ApiResponse.error("Cannot approve at the moment");
         }
 
@@ -290,7 +293,56 @@ public class PerformanceImpl implements PerformanceService {
         performanceReviewRepository.save(performanceReview);
 
         return ApiResponse.success("Objectives Approved");
-        
+
+    }
+
+    public ApiResponse<String> duplicateObjective(DuplicateRequest request) {
+        Optional<PerformanceReview> performanceReview = performanceReviewRepository.findByAppraisalYearAndStaffId(
+                request.getYear(),
+                request.getStaffId());
+        Optional<PerformanceReview> toYearperformanceReview = performanceReviewRepository
+                .findByAppraisalYearAndStaffId(request.getToYear(), request.getStaffId());
+
+        if (performanceReview.isEmpty()) {
+            return ApiResponse.error("Performance review not found");
+        }
+
+        if(performanceReview.get().getObjectives().isEmpty()){
+            return ApiResponse.error("No Objective found for the selected year");
+        }
+
+        PerformanceReview pr = performanceReview.get();
+        PerformanceReview toYearPerf = toYearperformanceReview.get();
+
+        if (toYearPerf.getStatus() != ReviewStatus.CREATED && toYearPerf.getStatus() != ReviewStatus.SUBMITTED) {
+            return ApiResponse.error("Objectives cannot be changed");
+        }
+
+        if (toYearPerf.getStatus() == ReviewStatus.SUBMITTED) {
+            toYearPerf.removeAllObjectives();
+            // performanceReviewRepository.save(toYearPerf);
+        }
+
+        for (Objectives ob : pr.getObjectives()) {
+
+            Objectives objective = Objectives.builder()
+                    .title(ob.getTitle())
+                    .target(ob.getTarget())
+                    .performanceReview(toYearPerf)
+                    .weight(ob.getWeight())
+                    .build();
+
+            toYearPerf.addObjective(objective);
+        }
+
+        toYearPerf.setStatus(ReviewStatus.SUBMITTED);
+        toYearPerf.setSubmittedAt(LocalDateTime.now());
+
+        performanceReviewRepository.save(toYearPerf);
+
+        return ApiResponse.success(request.getYear() + " objective duplicated to " + request.getToYear()
+                + " objectives for " + request.getStaffId());
+
     }
 
 }

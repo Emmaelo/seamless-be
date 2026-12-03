@@ -1,16 +1,21 @@
 package com.northwest.seamless.service.implementations;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
 import com.northwest.seamless.dtos.request.AppraisalCycleRequest;
+import com.northwest.seamless.dtos.request.DocumentRequest;
 import com.northwest.seamless.dtos.request.UserRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.entity.appraisal.AppraisalCycle;
@@ -19,6 +24,7 @@ import com.northwest.seamless.entity.hris.KYSEntity;
 import com.northwest.seamless.entity.hris.SalaryEntity;
 import com.northwest.seamless.entity.hris.StaffEducation;
 import com.northwest.seamless.entity.hris.Departments;
+import com.northwest.seamless.entity.hris.Documents;
 import com.northwest.seamless.entity.hris.EmployeeEntity;
 import com.northwest.seamless.enumeration.AccessRoles;
 import com.northwest.seamless.enumeration.ReviewStatus;
@@ -41,7 +47,7 @@ public class AdminImpl implements AdminService {
         private final DepartmentRepository departmentRepository;
 
         @Transactional
-        public ApiResponse<String> createEmployee(UserRequest request) {
+        public ApiResponse<String> createEmployee(UserRequest request, Map<String, MultipartFile> files) {
 
                 if (employeeRepository.existsByWorkEmailOrPersonalEmail(request.getWorkEmail(),
                                 request.getPersonalEmail())) {
@@ -75,26 +81,35 @@ public class AdminImpl implements AdminService {
                 if (request.getEducationRecords() != null) {
                         request.getEducationRecords().forEach(educationRequest -> {
 
-                                StaffEducation education = StaffEducation.builder()
+                                StaffEducation.StaffEducationBuilder educationBuilder = StaffEducation.builder()
                                                 .staffId(request.getStaffId())
-                                                .universityAttended(
-                                                                educationRequest.getUniversityAttended())
-                                                .degreeObtained(
-                                                                educationRequest.getDegreeObtained())
-                                                .courseOfStudy(
-                                                                educationRequest.getCourseOfStudy())
-                                                .yearOfGraduation(
-                                                                educationRequest.getYearOfGraduation())
-                                                .yearOfAdmission(
-                                                                educationRequest.getYearOfAdmission())
-                                                .gradeObtained(
-                                                                educationRequest.getGradeObtained())
-                                                .build();
+                                                .universityAttended(educationRequest.getUniversityAttended())
+                                                .degreeObtained(educationRequest.getDegreeObtained())
+                                                .courseOfStudy(educationRequest.getCourseOfStudy())
+                                                .yearOfGraduation(educationRequest.getYearOfGraduation())
+                                                .yearOfAdmission(educationRequest.getYearOfAdmission())
+                                                .gradeObtained(educationRequest.getGradeObtained());
+
+                                MultipartFile certificate = educationRequest.getCertificateKey() == null
+                                                ? null
+                                                : files.get(educationRequest.getCertificateKey());
+
+                                if (certificate != null && !certificate.isEmpty()) {
+                                        try {
+                                                educationBuilder
+                                                                .certificateFile(certificate.getBytes());
+
+                                        } catch (IOException e) {
+                                                throw new RuntimeException("Failed to process education certificate",
+                                                                e);
+                                        }
+                                }
+
+                                StaffEducation education = educationBuilder.build();
 
                                 kys.addEducationRecord(education);
                         });
                 }
-
                 SalaryEntity salary = SalaryEntity.builder()
                                 .staffId(request.getStaffId())
                                 .payGrade(request.getPayGrade())
@@ -103,6 +118,32 @@ public class AdminImpl implements AdminService {
                                 .build();
 
                 EmployeeEntity manager = getEntity(request.getDepartment());
+
+                List<Documents> listOfDocuments = new ArrayList<>();
+
+                if (request.getDocumentRequests() != null) {
+                        for (DocumentRequest dc : request.getDocumentRequests()) {
+
+                                MultipartFile file = dc.getFileKey() == null ? null : files.get(dc.getFileKey());
+
+                                if (file != null && !file.isEmpty()) {
+                                        try {
+                                                Documents doc = Documents.builder()
+                                                                .document(file.getBytes())
+                                                                .documentName(dc.getDocumentName())
+                                                                .staffId(request.getStaffId())
+                                                                .contentType(file.getContentType())
+                                                                .build();
+
+                                                listOfDocuments.add(doc);
+
+                                        } catch (IOException e) {
+                                                throw new RuntimeException(
+                                                                "Failed saving document " + dc.getDocumentName(), e);
+                                        }
+                                }
+                        }
+                }
 
                 EmployeeEntity user = EmployeeEntity.builder()
                                 .staffId(request.getStaffId())
@@ -139,6 +180,10 @@ public class AdminImpl implements AdminService {
                                                                 ? new HashSet<>(Set.of(AccessRoles.USER))
                                                                 : new HashSet<>(request.getAccessRoles()))
                                 .build();
+
+                for (Documents doc : listOfDocuments) {
+                        user.addDocuments(doc);
+                }
 
                 employeeRepository.save(user);
 
@@ -265,17 +310,5 @@ public class AdminImpl implements AdminService {
 
                 return ApiResponse.success("Date extended");
         }
-
-        // public ApiResponse<String> duplicateObjectiveForEmployee(int performanceId,
-        // String year) {
-
-        // PerformanceReview pReview =
-        // performanceReviewRepository.findById(performanceId).orElse(null);
-
-        // if(pReview == null){
-        // return ApiResponse.error("Performance review not found for this user");
-        // }
-
-        // }
 
 }

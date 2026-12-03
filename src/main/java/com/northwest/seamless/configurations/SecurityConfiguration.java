@@ -2,6 +2,8 @@ package com.northwest.seamless.configurations;
 
 
 import org.modelmapper.ModelMapper;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -122,4 +124,11 @@ public class SecurityConfiguration {
         return provider;
     }
 
+
+    @Bean
+public WebServerFactoryCustomizer<TomcatServletWebServerFactory> tomcatCustomizer() {
+    return factory -> factory.addConnectorCustomizers(connector -> {
+        connector.setMaxPartCount(200);
+    });
+}
 }

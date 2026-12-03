@@ -18,6 +18,14 @@ public class PerformanceReviewResponse {
     private String reviewerComment;
     private Suggestion reviewerSuggestion;
     private Suggestion counterSignerSuggestion;
+      private int employeeObjectiveScore;
+    private int employeeBehaviouralScore;
+    private int employeeFinalScore;
+
+    private int supervisorObjectiveScore;
+
+    private int supervisorBehaviouralScore;
+    private int supervisorFinalScore;
     private List<ObjectiveResponse> objectives;
     private List<BehaviouralResponse> assessments;
 

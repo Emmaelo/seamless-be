@@ -270,7 +270,7 @@ public class OtherImpl implements OtherService {
 
     public ApiResponse<List<PublicHolidays>> getPublicHolidays(){
         
-        return ApiResponse.success("success", publicHolidayRepository.findByExpired(false));
+        return ApiResponse.success("success", publicHolidayRepository.findAll());
     }
 
 

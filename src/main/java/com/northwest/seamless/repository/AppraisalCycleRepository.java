@@ -13,5 +13,6 @@ public interface AppraisalCycleRepository extends JpaRepository<AppraisalCycle, 
     boolean existsByAppraisalYear(String appraisalYear);
     Optional<AppraisalCycle> findByAppraisalYear(String appraisalYear);
     List<AppraisalCycle> findByAppraisalYearBetween(String startYear, String endYear);
+    List<AppraisalCycle> findByIsActiveTrue();
 
 }

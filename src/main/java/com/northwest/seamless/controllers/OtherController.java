@@ -52,4 +52,5 @@ public class OtherController {
         return ResponseEntity.ok().body(otherService.getPublicHolidays());
     }
 
+
 }

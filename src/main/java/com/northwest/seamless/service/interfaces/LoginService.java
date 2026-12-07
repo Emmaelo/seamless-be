@@ -6,5 +6,6 @@ import com.northwest.seamless.dtos.response.LoginResponse;
 
 public interface LoginService {
     ApiResponse<LoginResponse> login(LoginRequest request);
+    ApiResponse<String> changePassword(String password);
 
 }

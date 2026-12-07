@@ -22,6 +22,7 @@ public class PerformanceObjectiveResponse {
     private String reviewerComment;
     private ReviewStatus status;
     private LocalDateTime submittedAt;
+    private LocalDateTime counterSignedAt;
     private LocalDateTime reviewedAt;
     private Suggestion reviewerSuggestion;
     private Suggestion counterSignerSuggestion;
@@ -32,9 +33,10 @@ public class PerformanceObjectiveResponse {
     private String staffId;
     private String name;
     private int id;
+    private String reviewerName;
+    private String counterSignerName;
 
-   
-    private List<ObjectiveResponse> objectives ;
-    private List<BehaviouralResponse>  assessments ;
+    private List<ObjectiveResponse> objectives;
+    private List<BehaviouralResponse> assessments;
 
 }

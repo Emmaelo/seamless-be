@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.northwest.seamless.dtos.request.AppraisalCycleRequest;
+import com.northwest.seamless.dtos.request.DepartmentRequest;
 import com.northwest.seamless.dtos.request.UserRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 
@@ -14,5 +15,9 @@ public interface AdminService {
     ApiResponse<String> createAppraisalcycle(AppraisalCycleRequest request);
     ApiResponse<String> deleteAppraisalCycle(String year); 
     ApiResponse<String> editAppraisalCycle(String year, LocalDate endDate);
+    ApiResponse<byte[]> exportAppraisal(int performanceId);
+    ApiResponse<String> changeHodOrSupervisor(DepartmentRequest request);
+    ApiResponse<String> createDepartment(String department); 
+    ApiResponse<String> resetPassword(String staffId);
 
 }

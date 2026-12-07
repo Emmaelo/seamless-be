@@ -1,18 +1,16 @@
 package com.northwest.seamless.controllers;
 
-import java.time.LocalDate;
+
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import com.northwest.seamless.dtos.request.ChangeSupervisorRequest;
 import com.northwest.seamless.dtos.request.DuplicateRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
@@ -38,11 +36,6 @@ public class PerformanceController {
         return ResponseEntity.ok().body(performanceService.deleteAppraisalCycle(year));
     }
 
-    @PutMapping("/{year}/{endDate}")
-    public ResponseEntity<ApiResponse<String>> extendAppraisalCycleEndDate(@PathVariable String year,
-            @PathVariable LocalDate endDate) {
-        return ResponseEntity.ok().body(performanceService.extendAppraisalCycleEndDate(year, endDate));
-    }
 
     @GetMapping("/objectives")
     public ResponseEntity<ApiResponse<PerformanceObjectiveResponse>> getEmployeePerformanceObjective(

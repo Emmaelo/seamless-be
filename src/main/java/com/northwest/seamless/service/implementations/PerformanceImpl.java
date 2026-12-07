@@ -73,29 +73,6 @@ public class PerformanceImpl implements PerformanceService {
 
     }
 
-    @Transactional
-    public ApiResponse<String> extendAppraisalCycleEndDate(String year, LocalDate endDate) {
-        AppraisalCycle appraisalCycle = appraisalCycleRepository.findByAppraisalYear(year).orElse(null);
-
-        if (appraisalCycle == null) {
-            return ApiResponse.error(year + " doesn't exist");
-        }
-
-        if (!appraisalCycle.isActive()) {
-            return ApiResponse.error(year + " appraisal cycle cannot be extended");
-        }
-
-        appraisalCycle.setEndDate(endDate);
-
-        for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
-            pr.setEndDate(endDate);
-        }
-
-        appraisalCycleRepository.save(appraisalCycle);
-
-        return ApiResponse.success(year + " end date extended");
-
-    }
 
     public ApiResponse<PerformanceObjectiveResponse> getEmployeePerformanceObjective(String staffId, String year) {
 
@@ -279,8 +256,13 @@ public class PerformanceImpl implements PerformanceService {
 
         PerformanceReview performanceReview = performanceReviewRepository.findById(performanceId).orElse(null);
 
+       
         if (performanceReview == null) {
             return ApiResponse.error("Performance review not found");
+        }
+
+        if(performanceReview.getEndDate().isBefore(LocalDate.now())){
+            return ApiResponse.error("Appraisal Period has ended");
         }
 
         if (performanceReview.getStatus() != ReviewStatus.SUBMITTED) {
@@ -313,6 +295,10 @@ public class PerformanceImpl implements PerformanceService {
 
         PerformanceReview pr = performanceReview.get();
         PerformanceReview toYearPerf = toYearperformanceReview.get();
+
+        if(toYearPerf.getEndDate().isBefore(LocalDate.now())){
+            return ApiResponse.error("Appraisal Period has ended");
+        }
 
         if (toYearPerf.getStatus() != ReviewStatus.CREATED && toYearPerf.getStatus() != ReviewStatus.SUBMITTED) {
             return ApiResponse.error("Objectives cannot be changed");

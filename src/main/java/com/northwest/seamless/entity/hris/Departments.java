@@ -31,6 +31,10 @@ public class Departments {
 
     private String lineManagerStaffId;
 
+    private String hodName;
+
+    private String lineManagerName;
+
 
 
     

@@ -12,9 +12,11 @@ import com.northwest.seamless.entity.hris.EmployeeEntity;
 @Repository 
 public interface EmployeeEntityRepository extends JpaRepository<EmployeeEntity, Integer>, JpaSpecificationExecutor<EmployeeEntity> {
     Optional<EmployeeEntity> findByStaffId(String staffId);
+    boolean existsByStaffId(String staffId);
     Optional<EmployeeEntity> findByWorkEmail(String workEmail);
     boolean existsByWorkEmailOrPersonalEmail(String email, String personalEmail);
     List<EmployeeEntity> findByConfirmedAndStatus(boolean confirmed, boolean status);
     List<EmployeeEntity> findByStatus(boolean status);
+    List<EmployeeEntity> findByDepartment(String department);
     
 }

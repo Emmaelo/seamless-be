@@ -10,23 +10,26 @@ import lombok.Data;
 @Data
 public class PerformanceReviewResponse {
 
-    private int id;
-    private String counterSignersComment;
-    private ReviewStatus status;
-    private String name;
-    private String staffId;
-    private String reviewerComment;
-    private Suggestion reviewerSuggestion;
-    private Suggestion counterSignerSuggestion;
-      private int employeeObjectiveScore;
-    private int employeeBehaviouralScore;
-    private int employeeFinalScore;
+  private int id;
+  private String counterSignersComment;
+  private ReviewStatus status;
+  private String name;
+  private String staffId;
+  private String reviewerComment;
+  private Suggestion reviewerSuggestion;
+  private Suggestion counterSignerSuggestion;
+  private int employeeObjectiveScore;
+  private int employeeBehaviouralScore;
+  private int employeeFinalScore;
 
-    private int supervisorObjectiveScore;
+  private int supervisorObjectiveScore;
+  private String reviewerName;
 
-    private int supervisorBehaviouralScore;
-    private int supervisorFinalScore;
-    private List<ObjectiveResponse> objectives;
-    private List<BehaviouralResponse> assessments;
+  private String counterSignerName;
+
+  private int supervisorBehaviouralScore;
+  private int supervisorFinalScore;
+  private List<ObjectiveResponse> objectives;
+  private List<BehaviouralResponse> assessments;
 
 }

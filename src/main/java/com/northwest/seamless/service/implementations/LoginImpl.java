@@ -1,11 +1,14 @@
 package com.northwest.seamless.service.implementations;
 
 import java.util.ArrayList;
+import java.util.Optional;
+
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.northwest.seamless.dtos.request.LoginRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
@@ -21,9 +24,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class LoginImpl implements LoginService {
 
-    private final EmployeeEntityRepository userRepository;
+    private final EmployeeEntityRepository employeeEntityRepository;
     private final AuthenticationManager authenticationManager;
     private final JWTGenerator jwtGenerator;
+    private final PasswordEncoder encoder;
    
 
     public ApiResponse<LoginResponse> login(LoginRequest request) {
@@ -31,7 +35,7 @@ public class LoginImpl implements LoginService {
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
         SecurityContextHolder.getContext().setAuthentication(auth);
 
-        EmployeeEntity user = userRepository
+        EmployeeEntity user = employeeEntityRepository
                 .findByWorkEmail(request.getEmail())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
@@ -58,6 +62,24 @@ public class LoginImpl implements LoginService {
                 .build();
 
         return  ApiResponse.success("Login successful", loginResponse);
+    }
+
+
+    public ApiResponse<String> changePassword(String password){
+         String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        Optional<EmployeeEntity> employeeEntity = employeeEntityRepository.findByWorkEmail(email);
+
+        if (employeeEntity.isEmpty()) {
+            return ApiResponse.error("User not found");
+        }
+
+        EmployeeEntity employee = employeeEntity.get();
+
+        employee.setPassword(encoder.encode(password));
+        employeeEntityRepository.save(employee);
+
+        return ApiResponse.success("Password changed successfully");
     }
 
 }

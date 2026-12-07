@@ -1,11 +1,14 @@
 package com.northwest.seamless.service.implementations;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -13,12 +16,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
+import com.northwest.seamless.dtos.records.AppraisalExportDto;
+import com.northwest.seamless.dtos.records.BehaviourExportDto;
+import com.northwest.seamless.dtos.records.DepartmentResponse;
+import com.northwest.seamless.dtos.records.ObjectiveExportDto;
 import com.northwest.seamless.dtos.request.AppraisalCycleRequest;
+import com.northwest.seamless.dtos.request.DepartmentRequest;
 import com.northwest.seamless.dtos.request.DocumentRequest;
 import com.northwest.seamless.dtos.request.UserRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.entity.appraisal.AppraisalCycle;
+import com.northwest.seamless.entity.appraisal.BehaviouralAssessment;
+import com.northwest.seamless.entity.appraisal.Objectives;
 import com.northwest.seamless.entity.appraisal.PerformanceReview;
 import com.northwest.seamless.entity.hris.KYSEntity;
 import com.northwest.seamless.entity.hris.SalaryEntity;
@@ -34,7 +43,8 @@ import com.northwest.seamless.repository.DepartmentRepository;
 import com.northwest.seamless.repository.EmployeeEntityRepository;
 import com.northwest.seamless.repository.PerformanceReviewRepository;
 import com.northwest.seamless.service.interfaces.AdminService;
-
+import com.northwest.seamless.utils.ExportReport;
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -45,6 +55,7 @@ public class AdminImpl implements AdminService {
         private final PasswordEncoder encoder;
         private final PerformanceReviewRepository performanceReviewRepository;
         private final DepartmentRepository departmentRepository;
+        private final ExportReport exportReport;
 
         @Transactional
         public ApiResponse<String> createEmployee(UserRequest request, Map<String, MultipartFile> files) {
@@ -223,13 +234,19 @@ public class AdminImpl implements AdminService {
 
                         PerformanceReview review = PerformanceReview.builder()
                                         .staffId(employee.getStaffId())
-                                        .reviewerId(getId(employee.getDepartment(), "line", employee.getStaffId()))
-                                        .counterSignersId(getId(employee.getDepartment(), "hod", employee.getStaffId()))
+                                        .reviewerId(getId(employee.getDepartment(), "line", employee.getStaffId())
+                                                        .staffId())
+                                        .counterSignersId(getId(employee.getDepartment(), "hod", employee.getStaffId())
+                                                        .staffId())
                                         .startDate(request.getStartDate())
                                         .endDate(request.getEndDate())
                                         .appraisalYear(request.getAppraisalYear())
                                         .status(ReviewStatus.CREATED)
                                         .appraisalCycle(cycle)
+                                        .reviewerName(getId(employee.getDepartment(), "line", employee.getStaffId())
+                                                        .name())
+                                        .counterSignerName(getId(employee.getDepartment(), "hod", employee.getStaffId())
+                                                        .name())
                                         .name(employee.getFirstName() + " " + employee.getLastName())
                                         .build();
 
@@ -245,10 +262,13 @@ public class AdminImpl implements AdminService {
                                                 + reviews.size() + " performance reviews generated.");
         }
 
-        private String getId(String department, String identifier, String staffId) {
+        private DepartmentResponse getId(String department, String identifier, String staffId) {
 
                 if (departmentRepository.existsByHodStaffId(staffId)) {
-                        return "E-001";
+                        return DepartmentResponse.builder()
+                                        .name("WINNIFRED AKPANI")
+                                        .staffId("E-001")
+                                        .build();
                 }
 
                 Departments dept = departmentRepository.findByDepartment(department)
@@ -256,9 +276,15 @@ public class AdminImpl implements AdminService {
                                                 "Department not found: " + department));
 
                 if ("hod".equalsIgnoreCase(identifier)) {
-                        return dept.getHodStaffId();
+                        return DepartmentResponse.builder()
+                                        .name(dept.getHodName())
+                                        .staffId(dept.getHodStaffId())
+                                        .build();
                 }
-                return dept.getLineManagerStaffId();
+                return DepartmentResponse.builder()
+                                .name(dept.getLineManagerName())
+                                .staffId(dept.getLineManagerStaffId())
+                                .build();
 
         }
 
@@ -300,15 +326,196 @@ public class AdminImpl implements AdminService {
                         return ApiResponse.error("Appraisal year not found");
                 }
 
+                if (!endDate.isAfter(appraisalCycle.getStartDate())) {
+                        return ApiResponse.error("End Date must be after starting date");
+                }
+
                 for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
                         pr.setEndDate(endDate);
                 }
 
                 appraisalCycle.setEndDate(endDate);
+                appraisalCycle.setActive(true);
 
                 appraisalCycleRepository.save(appraisalCycle);
 
                 return ApiResponse.success("Date extended");
+        }
+
+        public ApiResponse<byte[]> exportAppraisal(int performanceId) {
+                PerformanceReview performanceReview = performanceReviewRepository.findById(performanceId).orElse(null);
+
+                if (performanceReview == null) {
+                        return ApiResponse.error("Performance Review not found");
+                }
+
+                EmployeeEntity employeeEntity = employeeRepository.findByStaffId(performanceReview.getStaffId())
+                                .orElse(null);
+
+                if (employeeEntity == null) {
+                        return ApiResponse.error("Staff Not Found");
+                }
+
+                List<ObjectiveExportDto> listOfObjectiveExportDtos = new ArrayList<>();
+
+                for (Objectives obj : performanceReview.getObjectives()) {
+                        ObjectiveExportDto dto = ObjectiveExportDto.builder()
+                                        .title(obj.getTitle())
+                                        .description(obj.getTarget())
+                                        .weight(obj.getWeight())
+                                        .staffRating(obj.getStaffSelfRating())
+                                        .reviewerRating(obj.getReviewerRating())
+                                        .build();
+
+                        listOfObjectiveExportDtos.add(dto);
+
+                }
+
+                List<BehaviourExportDto> listOfBehaviourExportDtos = new ArrayList<>();
+
+                for (BehaviouralAssessment bh : performanceReview.getAssessments()) {
+                        BehaviourExportDto behaviourExportDto = BehaviourExportDto.builder()
+                                        .coreValue(bh.getCoreValue())
+                                        .weight(bh.getWeight())
+                                        .staffRating(bh.getSelfRating())
+                                        .reviewerRating(bh.getReviewerRating())
+                                        .build();
+                        listOfBehaviourExportDtos.add(behaviourExportDto);
+
+                }
+
+                AppraisalExportDto exportData = AppraisalExportDto.builder()
+                                .employeeName(employeeEntity.getLastName() + " " + employeeEntity.getFirstName())
+                                .staffId(performanceReview.getStaffId())
+                                .jobRole(employeeEntity.getJobRole())
+                                .department(employeeEntity.getDepartment())
+                                .appraisalYear(performanceReview.getAppraisalYear())
+                                .appraisalDate(formatLocalDateTime(performanceReview.getReviewedAt()))
+                                .staffFinalScore(performanceReview.getEmployeeFinalScore())
+                                .reviewerFinalScore(performanceReview.getSupervisorFinalScore())
+                                .reviewerObjectiveScore(performanceReview.getSupervisorObjectiveScore())
+                                .reviewerBehaviouralScore(performanceReview.getSupervisorBehaviouralScore())
+                                .lineManagerComment(performanceReview.getReviewerComment())
+                                .counterSignerComment(performanceReview.getCounterSignersComment())
+                                .lineManagerRecommendation(String.valueOf(performanceReview.getReviewerSuggestion()))
+                                .counterSignerRecommendation(
+                                                String.valueOf(performanceReview.getCounterSignerSuggestion()))
+                                .objectives(listOfObjectiveExportDtos)
+                                .behaviours(listOfBehaviourExportDtos)
+                                .reviewerName(performanceReview.getReviewerName())
+                                .counterSignerName(performanceReview.getCounterSignerName())
+                                .build();
+
+                String html = exportReport.generateAppraisalExport(exportData);
+
+                try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+
+                        PdfRendererBuilder builder = new PdfRendererBuilder();
+
+                        builder.useFastMode();
+                        builder.withHtmlContent(html, null);
+                        builder.toStream(outputStream);
+                        builder.run();
+
+                        return ApiResponse.success(exportData.employeeName(), outputStream.toByteArray());
+
+                } catch (Exception e) {
+                        throw new RuntimeException("Failed to generate appraisal PDF", e);
+                }
+
+        }
+
+        private String formatLocalDateTime(LocalDateTime dateTime) {
+                if (dateTime == null) {
+                        return null;
+                }
+
+                int day = dateTime.getDayOfMonth();
+
+                String suffix = switch (day % 100) {
+                        case 11, 12, 13 -> "th";
+                        default -> switch (day % 10) {
+                                case 1 -> "st";
+                                case 2 -> "nd";
+                                case 3 -> "rd";
+                                default -> "th";
+                        };
+                };
+
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM, yyyy", Locale.ENGLISH);
+
+                return day + suffix + " " + dateTime.format(formatter);
+        }
+
+        public ApiResponse<String> changeHodOrSupervisor(DepartmentRequest request) {
+                Departments department = departmentRepository.findByDepartment(request.getDepartment().toUpperCase())
+                                .orElse(null);
+                if (department == null) {
+                        return ApiResponse.error("Department not found");
+                }
+
+                boolean employeeExists = employeeRepository.existsByStaffId(request.getStaffId());
+
+                if (!employeeExists) {
+                        return ApiResponse.error("Employee Staff Id not found");
+                }
+
+                if ("HOD".equalsIgnoreCase(request.getIdentifier())) {
+                        List<EmployeeEntity> listOfEmployees = employeeRepository
+                                        .findByDepartment(request.getDepartment());
+
+                        if (!listOfEmployees.isEmpty()) {
+                                for (EmployeeEntity emp : listOfEmployees) {
+                                        if (emp.isStatus()) {
+                                                emp.setManagerName(request.getName());
+                                                emp.setManagerId(request.getStaffId());
+                                                emp.getRoles().add(AccessRoles.SUPERVISOR);
+                                        }
+
+                                }
+                                employeeRepository.saveAll(listOfEmployees);
+                        }
+                        department.setHodStaffId(request.getStaffId());
+                        department.setHodName(request.getName());
+                } else {
+                        department.setLineManagerStaffId(request.getStaffId());
+                        department.setLineManagerName(request.getName());
+                }
+
+                departmentRepository.save(department);
+
+                return ApiResponse.success(request.getIdentifier() + " changed successfully");
+
+        }
+
+        public ApiResponse<String> createDepartment(String department) {
+
+                boolean departmentExists = departmentRepository.existsByDepartmentIgnoreCase(department);
+
+                if (departmentExists) {
+                        return ApiResponse.error(department + " already exists");
+                }
+
+                Departments dpt = new Departments();
+                dpt.setDepartment(department.toUpperCase());
+
+                departmentRepository.save(dpt);
+
+                return ApiResponse.success(department + " created");
+
+        }
+
+        public ApiResponse<String> resetPassword(String staffId) {
+                EmployeeEntity employeeEntity = employeeRepository.findByStaffId(staffId).orElse(null);
+
+                if (employeeEntity == null) {
+                        return ApiResponse.error("Staff Id not found");
+                }
+
+                employeeEntity.setPassword(encoder.encode("Northwest123"));
+                employeeRepository.save(employeeEntity);
+
+                return ApiResponse.success("Password changed succesfully");
         }
 
 }

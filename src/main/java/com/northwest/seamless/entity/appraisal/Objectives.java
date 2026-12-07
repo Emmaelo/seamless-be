@@ -38,7 +38,6 @@ public class Objectives {
 
     private int reviewerRating;
 
-    private String staffComment;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "performance_review_id", nullable = false)

@@ -82,4 +82,11 @@ public class AdminController {
         return ResponseEntity.ok(adminService.resetPassword(staffId));
     }
 
+    @GetMapping("/export/employee/{staffId}")
+    public ResponseEntity<ApiResponse<byte[]>> exportEmployeeInfo(@PathVariable String staffId) {
+        ApiResponse<byte[]> response = adminService.exportEmployeeInfo(staffId);
+        return ResponseEntity.ok(response);
+
+    }
+
 }

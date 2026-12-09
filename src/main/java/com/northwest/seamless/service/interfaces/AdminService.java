@@ -19,5 +19,6 @@ public interface AdminService {
     ApiResponse<String> changeHodOrSupervisor(DepartmentRequest request);
     ApiResponse<String> createDepartment(String department); 
     ApiResponse<String> resetPassword(String staffId);
+    ApiResponse<byte[]> exportEmployeeInfo(String staffId);
 
 }

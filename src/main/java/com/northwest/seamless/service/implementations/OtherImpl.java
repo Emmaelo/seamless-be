@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.CelebrationResponse;
 import com.northwest.seamless.dtos.response.EmployeeResponse;
+import com.northwest.seamless.dtos.response.StaffResponse;
 import com.northwest.seamless.entity.hris.Departments;
 import com.northwest.seamless.entity.hris.EmployeeEntity;
 import com.northwest.seamless.entity.hris.PayGrades;
@@ -272,6 +273,12 @@ public class OtherImpl implements OtherService {
         
         return ApiResponse.success("success", publicHolidayRepository.findAll());
     }
+
+
+
+    // public StaffResponse getEmployeeDetails(String staffId){
+
+    // }
 
 
 }

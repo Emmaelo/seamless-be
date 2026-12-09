@@ -19,6 +19,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.northwest.seamless.dtos.records.AppraisalExportDto;
 import com.northwest.seamless.dtos.records.BehaviourExportDto;
 import com.northwest.seamless.dtos.records.DepartmentResponse;
+import com.northwest.seamless.dtos.records.EducationExportDto;
+import com.northwest.seamless.dtos.records.EmployeeProfileExportDto;
 import com.northwest.seamless.dtos.records.ObjectiveExportDto;
 import com.northwest.seamless.dtos.request.AppraisalCycleRequest;
 import com.northwest.seamless.dtos.request.DepartmentRequest;
@@ -43,6 +45,7 @@ import com.northwest.seamless.repository.DepartmentRepository;
 import com.northwest.seamless.repository.EmployeeEntityRepository;
 import com.northwest.seamless.repository.PerformanceReviewRepository;
 import com.northwest.seamless.service.interfaces.AdminService;
+import com.northwest.seamless.utils.EmployeeProfileReport;
 import com.northwest.seamless.utils.ExportReport;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +59,8 @@ public class AdminImpl implements AdminService {
         private final PerformanceReviewRepository performanceReviewRepository;
         private final DepartmentRepository departmentRepository;
         private final ExportReport exportReport;
+        private final EmployeeProfileReport employeeProfileReport;
+        private final GraphMailService graphMailService;
 
         @Transactional
         public ApiResponse<String> createEmployee(UserRequest request, Map<String, MultipartFile> files) {
@@ -256,6 +261,8 @@ public class AdminImpl implements AdminService {
                 if (!reviews.isEmpty()) {
                         performanceReviewRepository.saveAll(reviews);
                 }
+
+                graphMailService.sendEmailAsync(employees, cycle);
 
                 return ApiResponse.success(
                                 "Appraisal Cycle Created Successfully. "
@@ -516,6 +523,75 @@ public class AdminImpl implements AdminService {
                 employeeRepository.save(employeeEntity);
 
                 return ApiResponse.success("Password changed succesfully");
+        }
+
+        public ApiResponse<byte[]> exportEmployeeInfo(String staffId) {
+
+                EmployeeEntity emp = employeeRepository.findByStaffId(staffId).orElse(null);
+
+                if (emp == null) {
+                        return ApiResponse.error("Employee not found");
+                }
+                List<EducationExportDto> listOfEducationExportDto = new ArrayList<>();
+
+                for (StaffEducation stf : emp.getKysEntity().getEducationRecords()) {
+                        EducationExportDto edu = EducationExportDto.builder()
+                                        .universityAttended(stf.getUniversityAttended())
+                                        .courseOfStudy(stf.getCourseOfStudy())
+                                        .degreeObtained(stf.getDegreeObtained())
+                                        .yearOfAdmission(stf.getYearOfAdmission())
+                                        .yearOfGraduation(stf.getYearOfGraduation())
+                                        .gradeObtained(stf.getGradeObtained())
+                                        .build();
+                        listOfEducationExportDto.add(edu);
+
+                }
+
+                EmployeeProfileExportDto emExportDto = EmployeeProfileExportDto.builder()
+                                .staffId(staffId)
+                                .fullName(emp.getLastName() + " " + emp.getFirstName())
+                                .personalEmail(emp.getPersonalEmail())
+                                .workEmail(emp.getWorkEmail())
+                                .phoneNumber(emp.getPhoneNumber())
+                                .gender(emp.getGender())
+                                .dateOfBirth(emp.getDateOfBirth())
+                                .department(emp.getDepartment())
+                                .jobRole(emp.getJobRole())
+                                .contractType(emp.getContractType())
+                                .location(emp.getLocation())
+                                .dateOfEmployment(emp.getDateOfEmployment())
+                                .managerName(emp.getManagerName())
+                                .maritalStatus(emp.getKysEntity().getMaritalStatus())
+                                .nationality(emp.getKysEntity().getNationality())
+                                .stateOfOrigin(emp.getKysEntity().getStateOfOrigin())
+                                .residenceAddress(emp.getKysEntity().getResidenceAddress())
+                                .nextOfKinName(emp.getKysEntity().getNextOfKinName())
+                                .nextOfKinPhoneNumber(emp.getKysEntity().getNextOfKinPhoneNumber())
+                                .nextOfKinRelationship(emp.getKysEntity().getNextOfKinRelationship())
+                                .nextOfKinAddress(emp.getKysEntity().getNextOfKinAddress())
+                                .payGrade(emp.getSalaryEntity().getPayGrade())
+                                .payGroup(emp.getSalaryEntity().getPayGroup())
+                                .grossSalary(String.valueOf(emp.getSalaryEntity().getGrossSalary()))
+                                .education(listOfEducationExportDto)
+                                .build();
+
+                String html = employeeProfileReport.generate(emExportDto);
+
+                try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+
+                        PdfRendererBuilder builder = new PdfRendererBuilder();
+
+                        builder.useFastMode();
+                        builder.withHtmlContent(html, null);
+                        builder.toStream(outputStream);
+                        builder.run();
+
+                        return ApiResponse.success(emExportDto.fullName(), outputStream.toByteArray());
+
+                } catch (Exception e) {
+                        throw new RuntimeException("Failed to generate employee PDF", e);
+                }
+
         }
 
 }

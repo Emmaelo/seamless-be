@@ -1,11 +1,12 @@
 package com.northwest.seamless.configurations;
 
-
 import org.modelmapper.ModelMapper;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -32,11 +33,13 @@ import com.northwest.seamless.security.JwtAuthEntryPoint;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
+import java.util.concurrent.Executor;
 
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 @EnableMethodSecurity
+@EnableAsync
 public class SecurityConfiguration {
     private final JwtAuthEntryPoint authEntryPoint;
 
@@ -54,13 +57,11 @@ public class SecurityConfiguration {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/api/v1/auth/login",
-                                "/api/v1/auth/logout"
-                                )
+                                "/api/v1/auth/logout")
                         .permitAll()
                         .anyRequest()
                         // .permitAll()
-                         .authenticated()
-                    );
+                        .authenticated());
 
         return http.build();
 
@@ -78,7 +79,6 @@ public class SecurityConfiguration {
 
     }
 
-
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
 
@@ -92,7 +92,7 @@ public class SecurityConfiguration {
         return new JWTAuthenticationFilter(jwtGenerator);
     }
 
-     @Bean
+    @Bean
     public ModelMapper modelMapper() {
         return new ModelMapper();
     }
@@ -124,11 +124,25 @@ public class SecurityConfiguration {
         return provider;
     }
 
-
     @Bean
-public WebServerFactoryCustomizer<TomcatServletWebServerFactory> tomcatCustomizer() {
-    return factory -> factory.addConnectorCustomizers(connector -> {
-        connector.setMaxPartCount(200);
-    });
-}
+    public WebServerFactoryCustomizer<TomcatServletWebServerFactory> tomcatCustomizer() {
+        return factory -> factory.addConnectorCustomizers(connector -> {
+            connector.setMaxPartCount(200);
+        });
+    }
+
+    @Bean(name = "emailExecutor")
+    public Executor emailExecutor() {
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(5);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("Email-");
+
+        executor.initialize();
+
+        return executor;
+    }
 }

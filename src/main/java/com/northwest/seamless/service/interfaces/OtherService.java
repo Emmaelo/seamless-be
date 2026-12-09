@@ -15,6 +15,7 @@ public interface OtherService {
     ApiResponse<List<Departments>> getDepartments();
     ApiResponse<List<PayGrades>> getPayGrades();
     ApiResponse<List<PublicHolidays>> getPublicHolidays();
+
    
 
 }

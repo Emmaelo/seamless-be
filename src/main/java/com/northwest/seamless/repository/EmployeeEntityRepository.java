@@ -1,5 +1,6 @@
 package com.northwest.seamless.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,5 +19,6 @@ public interface EmployeeEntityRepository extends JpaRepository<EmployeeEntity, 
     List<EmployeeEntity> findByConfirmedAndStatus(boolean confirmed, boolean status);
     List<EmployeeEntity> findByStatus(boolean status);
     List<EmployeeEntity> findByDepartment(String department);
+    List<EmployeeEntity> findAllByStaffIdIn(Collection<String> staffIds);
     
 }

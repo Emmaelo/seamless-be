@@ -6,8 +6,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.northwest.seamless.dtos.records.EditableEmployeeResponse;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.CelebrationResponse;
+import com.northwest.seamless.dtos.response.DocumentResponse;
 import com.northwest.seamless.dtos.response.EmployeeResponse;
 import com.northwest.seamless.entity.hris.Departments;
 import com.northwest.seamless.entity.hris.PayGrades;
@@ -47,10 +50,20 @@ public class OtherController {
         return ResponseEntity.ok().body(otherService.getPayGrades());
     }
 
-    @GetMapping ("/holidays")
-    public ResponseEntity<ApiResponse<List<PublicHolidays>>> getPublicHolidays(){
+    @GetMapping("/holidays")
+    public ResponseEntity<ApiResponse<List<PublicHolidays>>> getPublicHolidays() {
         return ResponseEntity.ok().body(otherService.getPublicHolidays());
     }
 
+    @GetMapping("/get-document")
+    public ResponseEntity<ApiResponse<List<DocumentResponse>>> getUserDocuments(@RequestParam String staffId) {
+        return ResponseEntity.ok().body(otherService.getUserDocuments(staffId));
+
+    }
+
+    @GetMapping("/editable/employee")
+    public ResponseEntity<ApiResponse<EditableEmployeeResponse>> getEditableEmployeeResponse(@RequestParam String staffId) {
+        return ResponseEntity.ok().body(otherService.getEditableEmployeeResponse(staffId));
+    }
 
 }

@@ -11,18 +11,24 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+
+import com.northwest.seamless.dtos.records.EditableEmployeeResponse;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.CelebrationResponse;
+import com.northwest.seamless.dtos.response.DocumentResponse;
 import com.northwest.seamless.dtos.response.EmployeeResponse;
 import com.northwest.seamless.entity.hris.Departments;
+import com.northwest.seamless.entity.hris.Documents;
 import com.northwest.seamless.entity.hris.EmployeeEntity;
 import com.northwest.seamless.entity.hris.PayGrades;
 import com.northwest.seamless.entity.hris.PublicHolidays;
 import com.northwest.seamless.exceptions.ApplicationException;
 import com.northwest.seamless.repository.DepartmentRepository;
+import com.northwest.seamless.repository.DocumentRepository;
 import com.northwest.seamless.repository.EmployeeEntityRepository;
 import com.northwest.seamless.repository.PayGradesRepository;
 import com.northwest.seamless.repository.PublicHolidayRepository;
@@ -38,15 +44,17 @@ public class OtherImpl implements OtherService {
     private final DepartmentRepository departmentRepository;
     private final PayGradesRepository payGradesRepository;
     private final PublicHolidayRepository publicHolidayRepository;
+    private final DocumentRepository documentRepository;
+    private final ModelMapper mapper;
 
     public ApiResponse<List<EmployeeResponse>> findEmployeeDetails(boolean isActive) {
 
-        List<EmployeeEntity> employeeEntities ;
+        List<EmployeeEntity> employeeEntities;
 
-        if(isActive){
-            employeeEntities = employeeEntityRepository.findByStatus( true);
+        if (isActive) {
+            employeeEntities = employeeEntityRepository.findByStatus(true);
 
-        }else{
+        } else {
             employeeEntities = employeeEntityRepository.findByStatus(false);
 
         }
@@ -249,7 +257,7 @@ public class OtherImpl implements OtherService {
                 }
 
             } catch (DateTimeException exception) {
-            
+
                 throw new ApplicationException("DateTime Exception thrown");
             }
         }
@@ -267,17 +275,59 @@ public class OtherImpl implements OtherService {
         return ApiResponse.success("success", listOfpPayGrades);
     }
 
+    public ApiResponse<List<PublicHolidays>> getPublicHolidays() {
 
-    public ApiResponse<List<PublicHolidays>> getPublicHolidays(){
-        
         return ApiResponse.success("success", publicHolidayRepository.findAll());
     }
 
+    public ApiResponse<List<DocumentResponse>> getUserDocuments(String staffId) {
 
+        List<Documents> listOfDocuments = documentRepository.findByStaffId(staffId);
+        List<DocumentResponse> responses = new ArrayList<>();
 
-    // public StaffResponse getEmployeeDetails(String staffId){
+        for (Documents doc : listOfDocuments) {
+            responses.add(mapper.map(doc, DocumentResponse.class));
+        }
 
-    // }
+        return ApiResponse.success("documents retrieved", responses);
 
+    }
+
+    public ApiResponse<EditableEmployeeResponse> getEditableEmployeeResponse(String staffId) {
+        EmployeeEntity emp = employeeEntityRepository.findByStaffId(staffId).orElse(null);
+
+        if (emp == null) {
+            return ApiResponse.error("Staff Id not found");
+        }
+
+        EditableEmployeeResponse editableEmployeeResponse = EditableEmployeeResponse.builder()
+                .firstName(emp.getFirstName()).lastName(emp.getLastName()).middleName(emp.getMiddleName())
+                .contractType(emp.getContractType()).phoneNumber(emp.getPhoneNumber()).location(emp.getLocation())
+                .department(emp.getDepartment()).jobRole(emp.getJobRole()).confirmed(emp.isConfirmed())
+                .payGrade(emp.getSalaryEntity().getPayGrade()).payGroup(emp.getSalaryEntity().getPayGroup())
+                .grossSalary(emp.getSalaryEntity().getGrossSalary()).bankName(emp.getBankName())
+                .accountNumber(emp.getAccountNumber()).bvn(emp.getBvn())
+                .taxIdentificationNumber(emp.getTaxIdentificationNumber())
+                .pfaAdministrator(emp.getPfaAdministrator()).rsaNumber(emp.getRsaNumber())
+                .roles(new ArrayList<>(emp.getRoles()))
+                .maidenName(emp.getKysEntity().getMaidenName())
+                .maritalStatus(emp.getKysEntity().getMaritalStatus()).religion(emp.getKysEntity().getReligion())
+                .spousePhoneNumber(emp.getKysEntity().getSpousePhoneNumber())
+                .numberOfChildren(emp.getKysEntity().getNumberOfChildren())
+                .ethnicity(emp.getKysEntity().getEthnicity())
+                .alternatePhoneNumber(emp.getKysEntity().getAlternatePhoneNumber())
+                .alternateEmail(emp.getKysEntity().getAlternateEmail()).lga(emp.getKysEntity().getLga())
+                .stateOfOrigin(emp.getKysEntity().getStateOfOrigin())
+                .residenceAddress(emp.getKysEntity().getResidenceAddress())
+                .permanentAddress(emp.getKysEntity().getPermanentAddress())
+                .nextOfKinName(emp.getKysEntity().getNextOfKinName())
+                .nextOfKinPhoneNumber(emp.getKysEntity().getNextOfKinPhoneNumber())
+                .nextOfKinAddress(emp.getKysEntity().getNextOfKinAddress())
+                .nextOfKinRelationship(emp.getKysEntity().getNextOfKinRelationship())
+                .build();
+
+                return ApiResponse.success("success", editableEmployeeResponse);
+
+    }
 
 }

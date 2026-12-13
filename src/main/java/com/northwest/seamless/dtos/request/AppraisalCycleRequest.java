@@ -15,4 +15,8 @@ public class AppraisalCycleRequest {
 
     private String appraisalYear;
 
+    private LocalDate submissionDeadLine;
+
+    private  LocalDate selfAppraisalDeadLine;
+
 }

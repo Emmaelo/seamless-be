@@ -50,6 +50,10 @@ public class EmployeeImpl implements EmployeeService {
             return ApiResponse.error("Appraisal period ended. Cannot perform this function");
         }
 
+        if(review.getSubmissionDeadLine().isBefore(LocalDate.now())){
+            return ApiResponse.error("Timeline for setting objectives has elapsed");
+        }
+
         if(!review.getObjectives().isEmpty()){
             review.removeAllObjectives();
         }
@@ -108,6 +112,10 @@ public class EmployeeImpl implements EmployeeService {
         }
         if (pReview.getEndDate().isBefore(LocalDate.now())) {
             return ApiResponse.error("Appraisal period ended. Cannot perform this function");
+        }
+
+        if(pReview.getSelfAppraisalDeadLine().isBefore(LocalDate.now())){
+            return ApiResponse.error("Timeline for self appraisal has elapsed");
         }
 
         if (pReview.getStatus() != ReviewStatus.APPROVED) {

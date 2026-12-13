@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.northwest.seamless.dtos.records.AppraisalExportDto;
 import com.northwest.seamless.dtos.records.BehaviourExportDto;
 import com.northwest.seamless.dtos.records.DepartmentResponse;
+import com.northwest.seamless.dtos.records.EditableEmployeeRequest;
 import com.northwest.seamless.dtos.records.EducationExportDto;
 import com.northwest.seamless.dtos.records.EmployeeProfileExportDto;
 import com.northwest.seamless.dtos.records.ObjectiveExportDto;
@@ -42,6 +43,7 @@ import com.northwest.seamless.enumeration.ReviewStatus;
 import com.northwest.seamless.exceptions.ApplicationException;
 import com.northwest.seamless.repository.AppraisalCycleRepository;
 import com.northwest.seamless.repository.DepartmentRepository;
+import com.northwest.seamless.repository.DocumentRepository;
 import com.northwest.seamless.repository.EmployeeEntityRepository;
 import com.northwest.seamless.repository.PerformanceReviewRepository;
 import com.northwest.seamless.service.interfaces.AdminService;
@@ -61,6 +63,7 @@ public class AdminImpl implements AdminService {
         private final ExportReport exportReport;
         private final EmployeeProfileReport employeeProfileReport;
         private final GraphMailService graphMailService;
+        private final DocumentRepository documentRepository;
 
         @Transactional
         public ApiResponse<String> createEmployee(UserRequest request, Map<String, MultipartFile> files) {
@@ -69,6 +72,7 @@ public class AdminImpl implements AdminService {
                                 request.getPersonalEmail())) {
                         return ApiResponse.error("Company email or Personal email already exists");
                 }
+                List<Documents> listOfDocuments = new ArrayList<>();
 
                 KYSEntity kys = KYSEntity.builder()
                                 .staffId(request.getStaffId())
@@ -83,7 +87,7 @@ public class AdminImpl implements AdminService {
                                 .ethnicity(request.getEthnicity())
                                 .alternatePhoneNumber(request.getAlternatePhoneNumber())
                                 .alternateEmail(request.getAlternateEmail())
-                                .LGA(request.getLga())
+                                .lga(request.getLga())
                                 .stateOfOrigin(request.getStateOfOrigin())
                                 .nationality(request.getNationality())
                                 .residenceAddress(request.getResidenceAddress())
@@ -112,8 +116,15 @@ public class AdminImpl implements AdminService {
 
                                 if (certificate != null && !certificate.isEmpty()) {
                                         try {
-                                                educationBuilder
-                                                                .certificateFile(certificate.getBytes());
+                                                Documents doc = Documents.builder()
+                                                                .document(certificate.getBytes())
+                                                                .documentName(educationRequest.getUniversityAttended()
+                                                                                + " Certificate")
+                                                                .staffId(request.getStaffId())
+                                                                .contentType(certificate.getContentType())
+                                                                .build();
+
+                                                listOfDocuments.add(doc);
 
                                         } catch (IOException e) {
                                                 throw new RuntimeException("Failed to process education certificate",
@@ -134,8 +145,6 @@ public class AdminImpl implements AdminService {
                                 .build();
 
                 EmployeeEntity manager = getEntity(request.getDepartment());
-
-                List<Documents> listOfDocuments = new ArrayList<>();
 
                 if (request.getDocumentRequests() != null) {
                         for (DocumentRequest dc : request.getDocumentRequests()) {
@@ -216,6 +225,18 @@ public class AdminImpl implements AdminService {
                         return ApiResponse.error("Appraisal Year already exists");
                 }
 
+                if (!request.getSubmissionDeadLine().isBefore(request.getSelfAppraisalDeadLine())) {
+                        return ApiResponse.error("Submission deadline must be before Self-Appraisal deadline");
+                }
+
+                if (!request.getSelfAppraisalDeadLine().isBefore(request.getEndDate())) {
+                        return ApiResponse.error("Self-Appraisal deadline must be before End Date");
+                }
+
+                if (!request.getStartDate().isBefore(request.getSubmissionDeadLine())) {
+                        return ApiResponse.error("Submission deadline must be after Start Date");
+                }
+
                 AppraisalCycle cycle = AppraisalCycle.builder()
                                 .id(UUID.randomUUID().toString())
                                 .title(request.getTitle())
@@ -224,6 +245,8 @@ public class AdminImpl implements AdminService {
                                 .startDate(request.getStartDate())
                                 .endDate(request.getEndDate())
                                 .appraisalYear(request.getAppraisalYear())
+                                .submissionDeadLine(request.getSubmissionDeadLine())
+                                .selfAppraisalDeadLine(request.getSelfAppraisalDeadLine())
                                 .build();
 
                 cycle = appraisalCycleRepository.save(cycle);
@@ -253,6 +276,8 @@ public class AdminImpl implements AdminService {
                                         .counterSignerName(getId(employee.getDepartment(), "hod", employee.getStaffId())
                                                         .name())
                                         .name(employee.getFirstName() + " " + employee.getLastName())
+                                        .selfAppraisalDeadLine(request.getSelfAppraisalDeadLine())
+                                        .submissionDeadLine(request.getSubmissionDeadLine())
                                         .build();
 
                         reviews.add(review);
@@ -325,28 +350,75 @@ public class AdminImpl implements AdminService {
 
         }
 
-        public ApiResponse<String> editAppraisalCycle(String year, LocalDate endDate) {
+        public ApiResponse<String> editAppraisalCycle(String year, LocalDate date, String identifier) {
 
                 AppraisalCycle appraisalCycle = appraisalCycleRepository.findByAppraisalYear(year)
                                 .orElse(null);
+
                 if (appraisalCycle == null) {
                         return ApiResponse.error("Appraisal year not found");
                 }
 
-                if (!endDate.isAfter(appraisalCycle.getStartDate())) {
-                        return ApiResponse.error("End Date must be after starting date");
+                if (date == null) {
+                        return ApiResponse.error("Date cannot be empty");
                 }
 
-                for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
-                        pr.setEndDate(endDate);
+                LocalDate startDate = appraisalCycle.getStartDate();
+                LocalDate submissionDeadline = appraisalCycle.getSubmissionDeadLine();
+                LocalDate selfAppraisalDeadline = appraisalCycle.getSelfAppraisalDeadLine();
+                LocalDate endDate = appraisalCycle.getEndDate();
+
+                if ("END".equalsIgnoreCase(identifier)) {
+                        endDate = date;
+                } else if ("SUB".equalsIgnoreCase(identifier)) {
+                        submissionDeadline = date;
+                } else if ("SELF".equalsIgnoreCase(identifier)) {
+                        selfAppraisalDeadline = date;
+                } else {
+                        return ApiResponse.error("Invalid date identifier. Use END, SUB or SELF");
                 }
 
-                appraisalCycle.setEndDate(endDate);
-                appraisalCycle.setActive(true);
+                if (!submissionDeadline.isBefore(selfAppraisalDeadline)) {
+                        return ApiResponse.error("Submission deadline must be before Self-Appraisal deadline");
+                }
+
+                if (!selfAppraisalDeadline.isBefore(endDate)) {
+                        return ApiResponse.error("Self-Appraisal deadline must be before End Date");
+                }
+
+                if (!startDate.isBefore(submissionDeadline)) {
+                        return ApiResponse.error("Submission deadline must be after Start Date");
+                }
+
+                if ("END".equalsIgnoreCase(identifier)) {
+
+                        appraisalCycle.setEndDate(date);
+                        appraisalCycle.setActive(true);
+
+                        for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
+                                pr.setEndDate(date);
+                        }
+
+                } else if ("SUB".equalsIgnoreCase(identifier)) {
+
+                        appraisalCycle.setSubmissionDeadLine(date);
+
+                        for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
+                                pr.setSubmissionDeadLine(date);
+                        }
+
+                } else if ("SELF".equalsIgnoreCase(identifier)) {
+
+                        appraisalCycle.setSelfAppraisalDeadLine(date);
+
+                        for (PerformanceReview pr : appraisalCycle.getPerformanceReviews()) {
+                                pr.setSelfAppraisalDeadLine(date);
+                        }
+                }
 
                 appraisalCycleRepository.save(appraisalCycle);
 
-                return ApiResponse.success("Date extended");
+                return ApiResponse.success("Date extended successfully");
         }
 
         public ApiResponse<byte[]> exportAppraisal(int performanceId) {
@@ -591,6 +663,212 @@ public class AdminImpl implements AdminService {
                 } catch (Exception e) {
                         throw new RuntimeException("Failed to generate employee PDF", e);
                 }
+
+        }
+
+        public ApiResponse<String> sendObjectivesReminder() {
+
+                String appraisalYear = String.valueOf(LocalDate.now().getYear());
+
+                AppraisalCycle cycle = appraisalCycleRepository.findByAppraisalYear(appraisalYear).orElse(null);
+
+                if (cycle == null) {
+                        return ApiResponse.error("Appraisal year not found");
+                }
+
+                List<EmployeeEntity> listOfEmployees = employeeRepository.findByConfirmedAndStatus(true, true);
+
+                graphMailService.sendObjectiveReminderAsync(listOfEmployees, cycle);
+
+                return ApiResponse.success("Reminder Sent");
+
+        }
+
+        public ApiResponse<String> sendSelfAppraisalReminder() {
+
+                String appraisalYear = String.valueOf(LocalDate.now().getYear());
+
+                AppraisalCycle cycle = appraisalCycleRepository.findByAppraisalYear(appraisalYear).orElse(null);
+
+                if (cycle == null) {
+                        return ApiResponse.error("Appraisal year not found");
+                }
+
+                List<EmployeeEntity> listOfEmployees = employeeRepository.findByConfirmedAndStatus(true, true);
+
+                graphMailService.sendSelfAppraisalReminderAsync(listOfEmployees, cycle);
+
+                return ApiResponse.success("Reminder Sent");
+
+        }
+
+        public ApiResponse<String> sendRemindersToSupervisors() {
+
+                String appraisalYear = String.valueOf(LocalDate.now().getYear());
+
+                AppraisalCycle cycle = appraisalCycleRepository.findByAppraisalYear(appraisalYear).orElse(null);
+
+                if (cycle == null) {
+                        return ApiResponse.error("Appraisal year not found");
+                }
+
+                Set<String> supervisors = new HashSet<>();
+
+                List<PerformanceReview> allReviews = performanceReviewRepository.findByAppraisalYear(appraisalYear);
+
+                for (PerformanceReview pReview : allReviews) {
+
+                        if (pReview.getReviewerId() != null) {
+                                supervisors.add(pReview.getReviewerId());
+                        }
+
+                        if (pReview.getCounterSignersId() != null) {
+                                supervisors.add(pReview.getCounterSignersId());
+                        }
+                }
+
+                if (supervisors.isEmpty()) {
+                        return ApiResponse.error("No supervisors found for this appraisal year");
+                }
+
+                List<EmployeeEntity> employees = employeeRepository.findAllByStaffIdIn(supervisors);
+
+                graphMailService.sendReminderToSupervisorsAsync(employees, cycle);
+
+                return ApiResponse.success("Reminder Sent");
+
+        }
+
+        public ApiResponse<byte[]> downloadEmployeeDocuments(int id) {
+                Documents documents = documentRepository.findById(id).orElse(null);
+
+                if (documents == null) {
+                        return ApiResponse.error("Document id not found");
+                }
+                if (documents.getDocument() == null || documents.getDocument().length == 0) {
+                        return ApiResponse.error("Document is empty");
+                }
+
+                return ApiResponse.success("document retrieved", documents.getDocument());
+
+        }
+
+        @Transactional
+        public ApiResponse<String> updateEmployee(EditableEmployeeRequest request, Map<String, MultipartFile> files) {
+                EmployeeEntity employeeEntity = employeeRepository.findByStaffId(request.staffId()).orElse(null);
+
+                if (employeeEntity == null) {
+                        return ApiResponse.error("Staff id not found");
+                }
+
+                employeeEntity.setFirstName(request.firstName());
+                employeeEntity.setLastName(request.lastName());
+                employeeEntity.setMiddleName(request.middleName());
+                employeeEntity.setContractType(request.contractType());
+                employeeEntity.setPhoneNumber(request.phoneNumber());
+                employeeEntity.setLocation(request.location());
+                employeeEntity.setDepartment(request.department());
+                employeeEntity.setJobRole(request.jobRole());
+                employeeEntity.setConfirmed(request.confirmed());
+                employeeEntity.getSalaryEntity().setPayGroup(request.payGroup());
+                employeeEntity.getSalaryEntity().setPayGrade(request.payGrade());
+                employeeEntity.getSalaryEntity().setGrossSalary(request.grossSalary());
+                employeeEntity.setBankName(request.bankName());
+                employeeEntity.setAccountNumber(request.accountNumber());
+                employeeEntity.setBvn(request.bvn());
+                employeeEntity.setTaxIdentificationNumber(request.taxIdentificationNumber());
+                employeeEntity.setRsaNumber(request.rsaNumber());
+                employeeEntity.setPfaAdministrator(request.pfaAdministrator());
+                employeeEntity.getKysEntity().setMaidenName(request.maidenName());
+                employeeEntity.getKysEntity().setMaritalStatus(request.maritalStatus());
+                employeeEntity.getKysEntity().setReligion(request.religion());
+                employeeEntity.getKysEntity().setSpousePhoneNumber(request.spousePhoneNumber());
+                employeeEntity.getKysEntity().setNumberOfChildren(request.numberOfChildren());
+                employeeEntity.getKysEntity().setEthnicity(request.ethnicity());
+                employeeEntity.getKysEntity().setAlternatePhoneNumber(request.alternatePhoneNumber());
+                employeeEntity.getKysEntity().setAlternateEmail(request.alternateEmail());
+                employeeEntity.getKysEntity().setLga(request.lga());
+                employeeEntity.getKysEntity().setStateOfOrigin(request.stateOfOrigin());
+                employeeEntity.getKysEntity().setResidenceAddress(request.residenceAddress());
+                employeeEntity.getKysEntity().setPermanentAddress(request.permanentAddress());
+                employeeEntity.getKysEntity().setNextOfKinName(request.nextOfKinName());
+                employeeEntity.getKysEntity().setNextOfKinAddress(request.nextOfKinAddress());
+                employeeEntity.getKysEntity().setNextOfKinRelationship(request.nextOfKinRelationship());
+
+
+                List<Documents> listOfDocuments = new ArrayList<>();
+
+                if (request.educationRecords() != null) {
+                        request.educationRecords().forEach(educationRequest -> {
+
+                                StaffEducation.StaffEducationBuilder educationBuilder = StaffEducation.builder()
+                                                .staffId(request.staffId())
+                                                .universityAttended(educationRequest.getUniversityAttended())
+                                                .degreeObtained(educationRequest.getDegreeObtained())
+                                                .courseOfStudy(educationRequest.getCourseOfStudy())
+                                                .yearOfGraduation(educationRequest.getYearOfGraduation())
+                                                .yearOfAdmission(educationRequest.getYearOfAdmission())
+                                                .gradeObtained(educationRequest.getGradeObtained());
+
+                                MultipartFile certificate = educationRequest.getCertificateKey() == null
+                                                ? null
+                                                : files.get(educationRequest.getCertificateKey());
+
+                                if (certificate != null && !certificate.isEmpty()) {
+                                        try {
+                                                Documents doc = Documents.builder()
+                                                                .document(certificate.getBytes())
+                                                                .documentName(educationRequest.getUniversityAttended()
+                                                                                + " Certificate")
+                                                                .staffId(request.staffId())
+                                                                .contentType(certificate.getContentType())
+                                                                .build();
+
+                                                listOfDocuments.add(doc);
+
+                                        } catch (IOException e) {
+                                                throw new RuntimeException("Failed to process education certificate",
+                                                                e);
+                                        }
+                                }
+
+                                StaffEducation education = educationBuilder.build();
+
+                                employeeEntity.getKysEntity().addEducationRecord(education);
+                        });
+                }
+
+                if (request.documentRequests() != null) {
+                        for (DocumentRequest dc : request.documentRequests()) {
+
+                                MultipartFile file = dc.getFileKey() == null ? null : files.get(dc.getFileKey());
+
+                                if (file != null && !file.isEmpty()) {
+                                        try {
+                                                Documents doc = Documents.builder()
+                                                                .document(file.getBytes())
+                                                                .documentName(dc.getDocumentName())
+                                                                .staffId(request.staffId())
+                                                                .contentType(file.getContentType())
+                                                                .build();
+
+                                                listOfDocuments.add(doc);
+
+                                        } catch (IOException e) {
+                                                throw new RuntimeException(
+                                                                "Failed saving document " + dc.getDocumentName(), e);
+                                        }
+                                }
+                        }
+                }
+
+                for (Documents doc : listOfDocuments) {
+                        employeeEntity.addDocuments(doc);
+                }
+
+                employeeRepository.save(employeeEntity);
+
+                return ApiResponse.success("User update successfully");
 
         }
 

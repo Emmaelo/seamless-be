@@ -38,6 +38,12 @@ public class AppraisalCycle {
 
     private LocalDate endDate;
 
+    private LocalDate submissionDeadLine;
+
+    private  LocalDate selfAppraisalDeadLine;
+
+
+
     @Column(unique = true)
     private String appraisalYear;
 

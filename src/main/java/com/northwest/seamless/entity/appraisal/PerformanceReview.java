@@ -73,6 +73,10 @@ public class PerformanceReview {
 
     private LocalDate endDate;
 
+    private LocalDate submissionDeadLine;
+
+    private  LocalDate selfAppraisalDeadLine;
+
     private String name;
 
     private String reviewerName;

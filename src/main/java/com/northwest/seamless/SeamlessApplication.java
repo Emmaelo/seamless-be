@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 
 @OpenAPIDefinition(
         info = @Info(
-                title = "Seemless HR NORTHWEST",
+                title = "HR NORTHWEST",
                 version = "1.0",
                 description = "API Documentation"
         ),

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import com.northwest.seamless.dtos.records.EditableEmployeeRequest;
 import com.northwest.seamless.dtos.request.AppraisalCycleRequest;
 import com.northwest.seamless.dtos.request.DepartmentRequest;
 import com.northwest.seamless.dtos.request.UserRequest;
@@ -49,10 +51,10 @@ public class AdminController {
         return ResponseEntity.ok().body(adminService.deleteAppraisalCycle(year));
     }
 
-    @PatchMapping("/{year}/{endDate}")
+    @PatchMapping("/{year}/{endDate}/{identifier}")
     public ResponseEntity<ApiResponse<String>> editAppraisalCycle(@PathVariable String year,
-            @PathVariable LocalDate endDate) {
-        return ResponseEntity.ok().body(adminService.editAppraisalCycle(year, endDate));
+            @PathVariable LocalDate endDate, @PathVariable String identifier) {
+        return ResponseEntity.ok().body(adminService.editAppraisalCycle(year, endDate, identifier));
 
     }
 
@@ -86,6 +88,36 @@ public class AdminController {
     public ResponseEntity<ApiResponse<byte[]>> exportEmployeeInfo(@PathVariable String staffId) {
         ApiResponse<byte[]> response = adminService.exportEmployeeInfo(staffId);
         return ResponseEntity.ok(response);
+
+    }
+
+    @PostMapping("/submission-reminder")
+    public ResponseEntity<ApiResponse<String>> sendObjectivesReminder() {
+        return ResponseEntity.ok().body(adminService.sendObjectivesReminder());
+
+    }
+
+    @PostMapping("/self-appraisal-reminder")
+    public ResponseEntity<ApiResponse<String>> sendSelfAppraisalReminder() {
+        return ResponseEntity.ok().body(adminService.sendSelfAppraisalReminder());
+    }
+
+    @PostMapping("/supervisor-reminder")
+    public ResponseEntity<ApiResponse<String>> sendRemindersToSupervisors() {
+        return ResponseEntity.ok().body(adminService.sendRemindersToSupervisors());
+    }
+
+    @GetMapping("/download-document")
+    public ResponseEntity<ApiResponse<byte[]>> downloadEmployeeDocument(
+            @RequestParam int id) {
+
+        return ResponseEntity.ok().body(adminService.downloadEmployeeDocuments(id));
+    }
+
+    @PostMapping(value = "/update-employee", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<String>> updateEmployee(@RequestPart("employee") EditableEmployeeRequest request,
+            @RequestParam(required = false) Map<String, MultipartFile> files) {
+        return ResponseEntity.ok().body(adminService.updateEmployee(request, files == null ? Map.of() : files));
 
     }
 

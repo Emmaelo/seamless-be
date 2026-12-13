@@ -36,7 +36,7 @@ public class KYSEntity {
     private String ethnicity;
     private String alternatePhoneNumber;
     private String alternateEmail;
-    private String LGA;
+    private String lga;
     private String stateOfOrigin;
     private String nationality;
     private String residenceAddress;

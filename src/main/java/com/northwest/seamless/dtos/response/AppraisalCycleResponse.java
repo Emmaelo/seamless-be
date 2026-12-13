@@ -17,5 +17,7 @@ public class AppraisalCycleResponse {
     private LocalDate endDate;
     private String appraisalYear;
     private boolean isActive;
+    private LocalDate submissionDeadLine;
+    private  LocalDate selfAppraisalDeadLine;
 
 }

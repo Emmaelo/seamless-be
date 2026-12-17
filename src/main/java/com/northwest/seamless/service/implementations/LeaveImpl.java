@@ -173,15 +173,15 @@ public class LeaveImpl implements LeaveService {
         return endDate;
     }
 
-    // for line managers and relievers and Self
+    // for relievers and Self
 
-    public ApiResponse<List<LeaveResponse>> getNotices(String staffId) {
+    public ApiResponse<List<LeaveResponse>> getNoticesForReliever(String staffId) {
 
         String year = String.valueOf(LocalDate.now().getYear());
 
         List<LeaveResponse> responses = new ArrayList<>();
 
-        List<LeaveEntity> leaveEntities = leaveEntityRepository.findStaffLeaveResponsibilities(staffId, year);
+        List<LeaveEntity> leaveEntities = leaveEntityRepository.findLeavesByRelieverId(staffId, year);
 
         List<LeaveEntity> myAppliedLeave = leaveEntityRepository.findByStaffIdAndYear(staffId, year);
 
@@ -203,6 +203,26 @@ public class LeaveImpl implements LeaveService {
         return ApiResponse.success("success", responses);
     }
 
+    // For Supervisors
+    public ApiResponse<List<LeaveResponse>> getNoticesForLineManagers(String staffId) {
+
+        String year = String.valueOf(LocalDate.now().getYear());
+
+        List<LeaveResponse> responses = new ArrayList<>();
+
+        List<LeaveEntity> leaveEntities = leaveEntityRepository.findLeavesByLineManagerId(staffId, year);
+
+        if (!leaveEntities.isEmpty()) {
+
+            for (LeaveEntity lv : leaveEntities) {
+                responses.add(mapper.map(lv, LeaveResponse.class));
+            }
+
+        }
+        return ApiResponse.success("success", responses);
+    }
+
+    
     public ApiResponse<List<StaffLeaveDashboard>> getLeaveDashboard(String staffId) {
 
         String year = String.valueOf(LocalDate.now().getYear());
@@ -346,7 +366,7 @@ public class LeaveImpl implements LeaveService {
             return ApiResponse.error("Handover document not found");
         }
 
-        return ApiResponse.success("success",leaveEntity.getHandover());
+        return ApiResponse.success("success", leaveEntity.getHandover());
     }
 
 }

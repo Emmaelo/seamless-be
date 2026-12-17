@@ -44,9 +44,15 @@ public class LeaveController {
     }
 
     @GetMapping("/get-notice")
-    public ResponseEntity<ApiResponse<List<LeaveResponse>>> getNotices(@RequestParam String staffId) {
-        return ResponseEntity.ok().body(leaveService.getNotices(staffId));
+    public ResponseEntity<ApiResponse<List<LeaveResponse>>> getNoticesForReliever(@RequestParam String staffId) {
+        return ResponseEntity.ok().body(leaveService.getNoticesForReliever(staffId));
     }
+
+     @GetMapping("/get-supervisor-notice")
+    public ResponseEntity<ApiResponse<List<LeaveResponse>>> getNoticesForLineManagers(@RequestParam String staffId) {
+        return ResponseEntity.ok().body(leaveService.getNoticesForLineManagers(staffId));
+    }
+   
 
     @GetMapping("/dashboard")
     public ResponseEntity<ApiResponse<List<StaffLeaveDashboard>>> getLeaveDashboard(String staffId) {

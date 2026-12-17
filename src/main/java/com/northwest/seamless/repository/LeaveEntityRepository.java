@@ -12,18 +12,26 @@ import com.northwest.seamless.entity.leave.LeaveEntity;
 @Repository
 public interface LeaveEntityRepository extends JpaRepository<LeaveEntity, Integer> {
 
-    List<LeaveEntity> findByStaffIdAndYear(String staffId, String year);
+        List<LeaveEntity> findByStaffIdAndYear(String staffId, String year);
 
-    Optional<LeaveEntity> findByStaffIdAndYearAndLeaveNameAndApprovedTrue(String staffId, String year,
-            String leaveName);
+        Optional<LeaveEntity> findByStaffIdAndYearAndLeaveNameAndApprovedTrue(String staffId, String year,
+                        String leaveName);
 
-    Optional<LeaveEntity> findByLeaveNameAndStaffIdAndYear(String leaveName, String staffId, String year);
+        Optional<LeaveEntity> findByLeaveNameAndStaffIdAndYear(String leaveName, String staffId, String year);
 
-    @Query("SELECT l FROM LeaveEntity l " +
-            "WHERE l.year = :year " +
-            "AND (l.relieverId = :staffId OR l.lineManagerId = :staffId)")
-    List<LeaveEntity> findStaffLeaveResponsibilities(
-            @Param("staffId") String staffId,
-            @Param("year") String year);
+        @Query("SELECT l FROM LeaveEntity l " +
+                        "WHERE l.year = :year " +
+                        "AND l.relieverId = :staffId")
+        List<LeaveEntity> findLeavesByRelieverId(
+                        @Param("staffId") String staffId,
+                        @Param("year") String year);
 
+                        
+
+        @Query("SELECT l FROM LeaveEntity l " +
+                        "WHERE l.year = :year " +
+                        "AND l.lineManagerId = :staffId")
+        List<LeaveEntity> findLeavesByLineManagerId(
+                        @Param("staffId") String staffId,
+                        @Param("year") String year);
 }

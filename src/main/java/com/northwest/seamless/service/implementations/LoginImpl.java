@@ -39,12 +39,9 @@ public class LoginImpl implements LoginService {
                 .findByWorkEmail(request.getEmail())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        if (user.isAccountLocked()) {
-            return ApiResponse.error("Error. Contact HR");
-        }
 
         if(!user.isStatus()){
-            return ApiResponse.error("");
+            return ApiResponse.error("Error. Contact HR");
         }
 
 

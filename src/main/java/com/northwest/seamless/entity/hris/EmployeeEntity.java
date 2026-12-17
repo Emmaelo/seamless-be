@@ -67,8 +67,6 @@ public class EmployeeEntity {
     private String password;
 
     @Column(nullable = false)
-    @Builder.Default
-    private boolean isAccountLocked = false;
 
     private LocalDate dateOfBirth;
 

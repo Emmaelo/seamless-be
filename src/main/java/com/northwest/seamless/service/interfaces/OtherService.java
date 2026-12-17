@@ -20,6 +20,7 @@ public interface OtherService {
     ApiResponse<List<PublicHolidays>> getPublicHolidays();
     ApiResponse<List<DocumentResponse>> getUserDocuments(String staffId); 
     ApiResponse<EditableEmployeeResponse> getEditableEmployeeResponse(String staffId);
+    ApiResponse<List<EmployeeResponse>> findEmployeeInSameDepartment();
 
    
 

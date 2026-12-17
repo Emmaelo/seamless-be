@@ -1,0 +1,352 @@
+package com.northwest.seamless.service.implementations;
+
+import java.io.IOException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import org.modelmapper.ModelMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import com.northwest.seamless.dtos.request.ApproveLeaveRequest;
+import com.northwest.seamless.dtos.request.LeaveRequest;
+import com.northwest.seamless.dtos.response.ApiResponse;
+import com.northwest.seamless.dtos.response.LeaveResponse;
+import com.northwest.seamless.dtos.response.StaffLeaveDashboard;
+import com.northwest.seamless.entity.hris.Departments;
+import com.northwest.seamless.entity.hris.EmployeeEntity;
+import com.northwest.seamless.entity.leave.LeaveEntity;
+import com.northwest.seamless.repository.DepartmentRepository;
+import com.northwest.seamless.repository.EmployeeEntityRepository;
+import com.northwest.seamless.repository.LeaveEntityRepository;
+import com.northwest.seamless.service.interfaces.LeaveService;
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class LeaveImpl implements LeaveService {
+    private final LeaveEntityRepository leaveEntityRepository;
+    private final EmployeeEntityRepository employeeEntityRepository;
+    private final DepartmentRepository departmentRepository;
+    private final ModelMapper mapper;
+    private final GraphMailService graphMailService;
+
+    // for staffs
+    public ApiResponse<String> applyForLeave(LeaveRequest request, MultipartFile file) {
+
+        String year = String.valueOf(LocalDate.now().getYear());
+
+        LeaveEntity leaveEntity = leaveEntityRepository
+                .findByStaffIdAndYearAndLeaveNameAndApprovedTrue(request.getStaffId(), year,
+                        request.getLeaveName().toUpperCase())
+                .orElse(null);
+
+        if (leaveEntity != null) {
+            return ApiResponse.error("Leave already taken");
+        }
+
+        EmployeeEntity employee = employeeEntityRepository.findByStaffId(request.getStaffId()).orElse(null);
+        if (employee == null) {
+            return ApiResponse.error("Employee not found");
+        }
+
+        if (!employee.isConfirmed()) {
+            return ApiResponse.error("You cannot apply for leave until confirmed");
+        }
+
+        if (employee.getStaffId().equals(request.getRelieverId())) {
+            return ApiResponse.error("You cannot relieve yourself");
+        }
+
+        Departments department = departmentRepository.findByDepartment(employee.getDepartment().toUpperCase())
+                .orElse(null);
+
+        if (department == null) {
+            return ApiResponse.error("Staff Department not found");
+        }
+
+        LeaveEntity newLeaveEntity = LeaveEntity.builder()
+                .staffId(request.getStaffId())
+                .leaveName(request.getLeaveName())
+                .duration(request.getDuration())
+                .startDate(request.getStartDate())
+                .relieverId(request.getRelieverId())
+                .lineManagerId(department.getLineManagerStaffId())
+                .name(employee.getFirstName() + " " + employee.getLastName())
+                .year(year)
+                .build();
+
+        if (file != null && !file.isEmpty()) {
+
+            String contentType = file.getContentType();
+
+            if (contentType == null ||
+                    !(contentType.equals("application/pdf") ||
+                            contentType.equals("application/msword") ||
+                            contentType.equals(
+                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))) {
+
+                return ApiResponse.error("Only PDF and Word documents are allowed");
+            }
+
+            try {
+                newLeaveEntity.setHandover(file.getBytes());
+                newLeaveEntity.setHandoverDocumentName(file.getOriginalFilename());
+                newLeaveEntity.setContentType(contentType);
+
+            } catch (IOException e) {
+                return ApiResponse.error("Unable to process handover document");
+            }
+        }
+
+        leaveEntityRepository.save(newLeaveEntity);
+
+        return ApiResponse.success("Leave request sent for approval");
+
+    }
+
+    // for line managers , relivers and Hr
+    public ApiResponse<String> acceptOrApproveLeave(ApproveLeaveRequest request) {
+
+        LeaveEntity leaveEntity = leaveEntityRepository.findById(request.getId())
+                .orElse(null);
+
+        if (leaveEntity == null) {
+            return ApiResponse.error("Leave Id not found");
+        }
+
+        if (leaveEntity.getRelieverId().equals(request.getStaffId())) {
+
+            if (leaveEntity.getRelieverAccepted() != null) {
+                return ApiResponse.error("Action already taken");
+            }
+
+            leaveEntity.setRelieverName(request.getName());
+            leaveEntity.setRelieverAccepted(request.isAccept());
+
+        } else if (leaveEntity.getLineManagerId().equals(request.getStaffId())) {
+
+            if (leaveEntity.getLineManagerApproved() != null) {
+                return ApiResponse.error("Action already taken");
+            }
+            leaveEntity.setLineManagerName(request.getName());
+            leaveEntity.setLineManagerApproved(request.isAccept());
+        } else {
+            if (leaveEntity.getApproved() != null) {
+                return ApiResponse.error("Action already taken");
+            }
+            leaveEntity.setApproved(request.isAccept());
+            leaveEntity.setEndDate(calculateDate(leaveEntity.getStartDate(), leaveEntity.getDuration()));
+
+        }
+
+        leaveEntityRepository.save(leaveEntity);
+
+        String action = request.isAccept() ? "approved" : "rejected";
+
+        return ApiResponse.success("Leave " + action);
+
+    }
+
+    private LocalDate calculateDate(LocalDate startDate, int duration) {
+
+        LocalDate endDate = startDate;
+        int daysAdded = 0;
+
+        while (daysAdded < duration) {
+
+            if (endDate.getDayOfWeek() != DayOfWeek.SATURDAY &&
+                    endDate.getDayOfWeek() != DayOfWeek.SUNDAY) {
+
+                daysAdded++;
+            }
+
+            if (daysAdded < duration) {
+                endDate = endDate.plusDays(1);
+            }
+        }
+
+        return endDate;
+    }
+
+    // for line managers and relievers and Self
+
+    public ApiResponse<List<LeaveResponse>> getNotices(String staffId) {
+
+        String year = String.valueOf(LocalDate.now().getYear());
+
+        List<LeaveResponse> responses = new ArrayList<>();
+
+        List<LeaveEntity> leaveEntities = leaveEntityRepository.findStaffLeaveResponsibilities(staffId, year);
+
+        List<LeaveEntity> myAppliedLeave = leaveEntityRepository.findByStaffIdAndYear(staffId, year);
+
+        if (!leaveEntities.isEmpty()) {
+
+            for (LeaveEntity lv : leaveEntities) {
+                responses.add(mapper.map(lv, LeaveResponse.class));
+            }
+
+        }
+
+        if (!myAppliedLeave.isEmpty()) {
+            for (LeaveEntity mlv : myAppliedLeave) {
+                responses.add(mapper.map(mlv, LeaveResponse.class));
+            }
+
+        }
+
+        return ApiResponse.success("success", responses);
+    }
+
+    public ApiResponse<List<StaffLeaveDashboard>> getLeaveDashboard(String staffId) {
+
+        String year = String.valueOf(LocalDate.now().getYear());
+
+        LocalDate today = LocalDate.now();
+
+        List<LeaveEntity> leaveEntities = leaveEntityRepository.findByStaffIdAndYear(staffId, year);
+
+        // Define the three leave types and their maximum days
+        Map<String, Integer> leaveTypes = new LinkedHashMap<>();
+
+        leaveTypes.put("Annual", 10);
+        leaveTypes.put("Compassionate", 5);
+        leaveTypes.put("Sick", 3);
+
+        List<StaffLeaveDashboard> dashboard = new ArrayList<>();
+
+        for (Map.Entry<String, Integer> entry : leaveTypes.entrySet()) {
+
+            String leaveName = entry.getKey();
+            int maximumDays = entry.getValue();
+
+            // Get all records belonging to this leave type
+            List<LeaveEntity> matchingLeaves = leaveEntities.stream()
+                    .filter(l -> l.getLeaveName() != null &&
+                            l.getLeaveName().equalsIgnoreCase(leaveName))
+                    .collect(Collectors.toList());
+
+            // No application exists
+            if (matchingLeaves.isEmpty()) {
+
+                dashboard.add(StaffLeaveDashboard.builder()
+                        .leaveName(leaveName)
+                        .daysLeft(maximumDays)
+                        .eligible(true)
+                        .build());
+
+                continue;
+            }
+
+            // Check if any application has been approved
+            Optional<LeaveEntity> approvedLeave = matchingLeaves.stream()
+                    .filter(l -> Boolean.TRUE.equals(l.getApproved()))
+                    .findFirst();
+
+            if (approvedLeave.isPresent()) {
+
+                LeaveEntity leave = approvedLeave.get();
+
+                int daysLeft = 0;
+
+                if (leave.getStartDate() != null &&
+                        leave.getEndDate() != null &&
+                        !today.isBefore(leave.getStartDate()) &&
+                        !today.isAfter(leave.getEndDate())) {
+
+                    daysLeft = countWorkingDays(today, leave.getEndDate());
+                }
+
+                dashboard.add(StaffLeaveDashboard.builder()
+                        .leaveName(leaveName)
+                        .daysLeft(daysLeft)
+                        .eligible(false)
+                        .build());
+
+                continue;
+            }
+
+            // Check if any application is pending (approved = null)
+            boolean hasPending = matchingLeaves.stream()
+                    .anyMatch(l -> l.getApproved() == null);
+
+            if (hasPending) {
+
+                dashboard.add(StaffLeaveDashboard.builder()
+                        .leaveName(leaveName)
+                        .daysLeft(maximumDays)
+                        .eligible(false)
+                        .build());
+
+                continue;
+            }
+
+            // All existing applications were rejected (approved = false)
+            dashboard.add(StaffLeaveDashboard.builder()
+                    .leaveName(leaveName)
+                    .daysLeft(maximumDays)
+                    .eligible(true)
+                    .build());
+        }
+
+        return ApiResponse.success("success", dashboard);
+    }
+
+    private int countWorkingDays(LocalDate startDate, LocalDate endDate) {
+
+        int count = 0;
+
+        LocalDate date = startDate;
+
+        while (!date.isAfter(endDate)) {
+
+            if (date.getDayOfWeek() != DayOfWeek.SATURDAY &&
+                    date.getDayOfWeek() != DayOfWeek.SUNDAY) {
+
+                count++;
+            }
+
+            date = date.plusDays(1);
+        }
+
+        return count;
+    }
+
+    public ApiResponse<String> rescindLeaverequest(int id) {
+        LeaveEntity leaveEntity = leaveEntityRepository.findById(id).orElse(null);
+
+        if (leaveEntity == null) {
+            return ApiResponse.error("Leave not found");
+        }
+
+        if (leaveEntity.getApproved() == null) {
+
+            leaveEntityRepository.delete(leaveEntity);
+            return ApiResponse.success("Leave rescinded");
+        }
+
+        return ApiResponse.error("leave cannot be rescinded");
+    }
+
+    public ApiResponse<byte[]> getHandoverDocument(int id) {
+
+        LeaveEntity leaveEntity = leaveEntityRepository.findById(id).orElse(null);
+
+        if (leaveEntity == null) {
+            return ApiResponse.error("Leave not found");
+        }
+
+        if (leaveEntity.getHandover() == null ||
+                leaveEntity.getHandover().length == 0) {
+            return ApiResponse.error("Handover document not found");
+        }
+
+        return ApiResponse.success("success",leaveEntity.getHandover());
+    }
+
+}

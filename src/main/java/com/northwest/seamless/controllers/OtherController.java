@@ -66,4 +66,9 @@ public class OtherController {
         return ResponseEntity.ok().body(otherService.getEditableEmployeeResponse(staffId));
     }
 
+     @GetMapping("/get-employees-in-department")
+    public ResponseEntity<ApiResponse<List<EmployeeResponse>>> findEmployeeInSameDepartment(){
+        return ResponseEntity.ok().body(otherService.findEmployeeInSameDepartment());
+    }
+
 }

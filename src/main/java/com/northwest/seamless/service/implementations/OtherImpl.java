@@ -14,6 +14,7 @@ import java.util.Locale;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import com.northwest.seamless.dtos.records.EditableEmployeeResponse;
@@ -329,5 +330,49 @@ public class OtherImpl implements OtherService {
                 return ApiResponse.success("success", editableEmployeeResponse);
 
     }
+
+
+
+        public ApiResponse<List<EmployeeResponse>> findEmployeeInSameDepartment() {
+
+            String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+            EmployeeEntity employee = employeeEntityRepository.findByWorkEmail(email).orElse(null);
+
+            if(employee ==  null){
+                return ApiResponse.error("User not found");
+            }
+
+        List<EmployeeEntity> employeeEntities = employeeEntityRepository.findByDepartment(employee.getDepartment());
+
+        List<EmployeeResponse> listOfResponse = new ArrayList<>();
+
+        for (EmployeeEntity em : employeeEntities) {
+            EmployeeResponse response = new EmployeeResponse();
+
+            response.setName(em.getFirstName() + " " + em.getLastName());
+            response.setWorkEmail(em.getWorkEmail());
+            response.setSupervisor(em.getManagerName());
+            response.setDateOfBirth(em.getDateOfBirth());
+            response.setJobRole(em.getJobRole());
+            response.setGender(em.getGender());
+            response.setDepartment(em.getDepartment());
+            response.setLocation(em.getLocation());
+            response.setStaffId(em.getStaffId());
+            response.setWorkAnniversary(formatWorkAnniversary(em.getDateOfEmployment()));
+            response.setReasonForDeactivation(em.getReasonForDeactivation());
+            response.setPhoneNumber(em.getPhoneNumber());
+            response.setPersonalEmail(em.getPersonalEmail());
+            response.setPayGroup(em.getSalaryEntity().getPayGroup());
+            response.setPayGrade(em.getSalaryEntity().getPayGrade());
+            response.setGrossSalary(em.getSalaryEntity().getGrossSalary());
+
+            listOfResponse.add(response);
+        }
+
+        return ApiResponse.success("success", listOfResponse);
+
+    }
+
 
 }

@@ -1,5 +1,6 @@
 package com.northwest.seamless.service.implementations;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -9,11 +10,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import com.northwest.seamless.dtos.request.ApproveLeaveRequest;
 import com.northwest.seamless.dtos.request.LeaveRequest;
+import com.northwest.seamless.dtos.request.LeaveFilterRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.LeaveResponse;
 import com.northwest.seamless.dtos.response.StaffLeaveDashboard;
@@ -24,6 +36,8 @@ import com.northwest.seamless.repository.DepartmentRepository;
 import com.northwest.seamless.repository.EmployeeEntityRepository;
 import com.northwest.seamless.repository.LeaveEntityRepository;
 import com.northwest.seamless.service.interfaces.LeaveService;
+import com.northwest.seamless.utils.LeaveSpecification;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -119,28 +133,37 @@ public class LeaveImpl implements LeaveService {
             return ApiResponse.error("Leave Id not found");
         }
 
-        if (leaveEntity.getRelieverId().equals(request.getStaffId())) {
+        if (request.isAdmin()) {
 
-            if (leaveEntity.getRelieverAccepted() != null) {
-                return ApiResponse.error("Action already taken");
-            }
-
-            leaveEntity.setRelieverName(request.getName());
-            leaveEntity.setRelieverAccepted(request.isAccept());
-
-        } else if (leaveEntity.getLineManagerId().equals(request.getStaffId())) {
-
-            if (leaveEntity.getLineManagerApproved() != null) {
-                return ApiResponse.error("Action already taken");
-            }
-            leaveEntity.setLineManagerName(request.getName());
-            leaveEntity.setLineManagerApproved(request.isAccept());
-        } else {
             if (leaveEntity.getApproved() != null) {
                 return ApiResponse.error("Action already taken");
             }
             leaveEntity.setApproved(request.isAccept());
-            leaveEntity.setEndDate(calculateDate(leaveEntity.getStartDate(), leaveEntity.getDuration()));
+            
+            if (request.isAccept()) {
+                leaveEntity.setEndDate(calculateDate(leaveEntity.getStartDate(), leaveEntity.getDuration()));
+            }
+
+        } else {
+
+            if (leaveEntity.getRelieverId().equals(request.getStaffId())) {
+
+                if (leaveEntity.getRelieverAccepted() != null) {
+                    return ApiResponse.error("Action already taken");
+                }
+
+                leaveEntity.setRelieverName(request.getName());
+                leaveEntity.setRelieverAccepted(request.isAccept());
+
+            } else if (leaveEntity.getLineManagerId().equals(request.getStaffId())) {
+
+                if (leaveEntity.getLineManagerApproved() != null) {
+                    return ApiResponse.error("Action already taken");
+                }
+                leaveEntity.setLineManagerName(request.getName());
+                leaveEntity.setLineManagerApproved(request.isAccept());
+
+            }
 
         }
 
@@ -222,7 +245,6 @@ public class LeaveImpl implements LeaveService {
         return ApiResponse.success("success", responses);
     }
 
-    
     public ApiResponse<List<StaffLeaveDashboard>> getLeaveDashboard(String staffId) {
 
         String year = String.valueOf(LocalDate.now().getYear());
@@ -367,6 +389,99 @@ public class LeaveImpl implements LeaveService {
         }
 
         return ApiResponse.success("success", leaveEntity.getHandover());
+    }
+
+    public ApiResponse<List<LeaveResponse>> getNoticesForAdmin(LeaveFilterRequest request) {
+
+        List<LeaveEntity> allLeave = leaveEntityRepository.findAll(LeaveSpecification.filter(request));
+
+        List<LeaveResponse> leaveResponses = new ArrayList<>();
+
+        for (LeaveEntity lv : allLeave) {
+            leaveResponses.add(mapper.map(lv, LeaveResponse.class));
+        }
+
+        return ApiResponse.success("success", leaveResponses);
+    }
+
+    public byte[] downloadLeaveReport(LeaveFilterRequest request) throws IOException {
+
+        // Reuse the existing filtering method.
+        ApiResponse<List<LeaveResponse>> response = getNoticesForAdmin(request);
+
+        if (response == null || !response.isSuccessful()
+                || response.getResponseBody() == null) {
+            throw new RuntimeException("Unable to retrieve leave records for download");
+        }
+
+        List<LeaveResponse> leaves = response.getResponseBody();
+
+        try (Workbook workbook = new XSSFWorkbook();
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+
+            Sheet sheet = workbook.createSheet("Leave Report");
+
+            // Header style
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerStyle.setFont(headerFont);
+            headerStyle.setFillForegroundColor(
+                    IndexedColors.LIGHT_GREEN.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            // Header row
+            Row header = sheet.createRow(0);
+
+            String[] columns = {
+                    "Leave Name",
+                    "Staff Name",
+                    "Staff ID",
+                    "Start Date",
+                    "End Date"
+            };
+
+            for (int i = 0; i < columns.length; i++) {
+                Cell cell = header.createCell(i);
+                cell.setCellValue(columns[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            // Data rows
+            int rowNumber = 1;
+
+            for (LeaveResponse leave : leaves) {
+                Row row = sheet.createRow(rowNumber++);
+
+                row.createCell(0).setCellValue(
+                        leave.getLeaveName() != null ? leave.getLeaveName() : "");
+
+                row.createCell(1).setCellValue(
+                        leave.getName() != null ? leave.getName() : "");
+
+                row.createCell(2).setCellValue(
+                        leave.getStaffId() != null ? leave.getStaffId() : "");
+
+                row.createCell(3).setCellValue(
+                        leave.getStartDate() != null
+                                ? leave.getStartDate().toString()
+                                : "");
+
+                row.createCell(4).setCellValue(
+                        leave.getEndDate() != null
+                                ? leave.getEndDate().toString()
+                                : "");
+            }
+
+            // Automatically adjust column widths
+            for (int i = 0; i < columns.length; i++) {
+                sheet.autoSizeColumn(i);
+            }
+
+            workbook.write(outputStream);
+
+            return outputStream.toByteArray();
+        }
     }
 
 }

@@ -10,5 +10,6 @@ public class ApproveLeaveRequest {
     private boolean accept;
     private String name;
     private int id;
+    private boolean admin;
 
 }

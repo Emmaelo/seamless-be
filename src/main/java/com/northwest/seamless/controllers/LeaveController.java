@@ -1,7 +1,11 @@
 package com.northwest.seamless.controllers;
 
+import java.io.IOException;
 import java.util.List;
 
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,11 +20,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.northwest.seamless.dtos.request.ApproveLeaveRequest;
 import com.northwest.seamless.dtos.request.LeaveRequest;
+import com.northwest.seamless.dtos.request.LeaveFilterRequest;
 import com.northwest.seamless.dtos.response.ApiResponse;
 import com.northwest.seamless.dtos.response.LeaveResponse;
 import com.northwest.seamless.dtos.response.StaffLeaveDashboard;
 import com.northwest.seamless.service.interfaces.LeaveService;
-
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -48,11 +52,10 @@ public class LeaveController {
         return ResponseEntity.ok().body(leaveService.getNoticesForReliever(staffId));
     }
 
-     @GetMapping("/get-supervisor-notice")
+    @GetMapping("/get-supervisor-notice")
     public ResponseEntity<ApiResponse<List<LeaveResponse>>> getNoticesForLineManagers(@RequestParam String staffId) {
         return ResponseEntity.ok().body(leaveService.getNoticesForLineManagers(staffId));
     }
-   
 
     @GetMapping("/dashboard")
     public ResponseEntity<ApiResponse<List<StaffLeaveDashboard>>> getLeaveDashboard(String staffId) {
@@ -68,6 +71,34 @@ public class LeaveController {
     public ResponseEntity<ApiResponse<String>> rescindLeaverequest(@PathVariable int id) {
         return ResponseEntity.ok().body(leaveService.rescindLeaverequest(id));
 
+    }
+
+    @PostMapping("/get-admin-notice")
+    public ResponseEntity<ApiResponse<List<LeaveResponse>>> getNoticesForAdmin(
+            @RequestBody LeaveFilterRequest request) {
+        return ResponseEntity.ok().body(leaveService.getNoticesForAdmin(request));
+
+    }
+
+    @PostMapping(value = "/download-leave-report", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    public ResponseEntity<byte[]> downloadLeaveReport(
+            @RequestBody LeaveFilterRequest request) throws IOException {
+
+        byte[] file = leaveService.downloadLeaveReport(request);
+
+        HttpHeaders headers = new HttpHeaders();
+
+        headers.setContentType(MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+
+        headers.setContentDisposition(
+                ContentDisposition.attachment()
+                        .filename("leave-report.xlsx")
+                        .build());
+
+        headers.setContentLength(file.length);
+
+        return new ResponseEntity<>(file, headers, HttpStatus.OK);
     }
 
 }

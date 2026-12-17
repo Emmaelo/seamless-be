@@ -4,13 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import com.northwest.seamless.entity.leave.LeaveEntity;
 
 @Repository
-public interface LeaveEntityRepository extends JpaRepository<LeaveEntity, Integer> {
+public interface LeaveEntityRepository extends JpaRepository<LeaveEntity, Integer>,JpaSpecificationExecutor<LeaveEntity> {
 
         List<LeaveEntity> findByStaffIdAndYear(String staffId, String year);
 
@@ -26,7 +27,7 @@ public interface LeaveEntityRepository extends JpaRepository<LeaveEntity, Intege
                         @Param("staffId") String staffId,
                         @Param("year") String year);
 
-                        
+
 
         @Query("SELECT l FROM LeaveEntity l " +
                         "WHERE l.year = :year " +
